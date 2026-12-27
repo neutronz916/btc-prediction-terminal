@@ -222,7 +222,7 @@ function drawRsiChart(){
  const now=Date.now(),start=now-RSI_WINDOW,left=34,right=w-10,top=12,bottom=h-25,pw=right-left,ph=bottom-top,yy=v=>bottom-v/100*ph,xx=t=>left+(t-start)/RSI_WINDOW*pw;
  ctx.font='10px system-ui';ctx.fillStyle='#8da0b8';ctx.strokeStyle='#26364a';ctx.lineWidth=1;
  [0,30,50,70,100].forEach(v=>{const y=yy(v);ctx.beginPath();ctx.moveTo(left,y);ctx.lineTo(right,y);ctx.stroke();ctx.fillText(String(v),5,y+3)});
- [0,5,10,15].forEach(m=>{const x=left+m/15*pw;ctx.setLineDash([3,4]);ctx.strokeStyle='#31445b';ctx.beginPath();ctx.moveTo(x,top);ctx.lineTo(x,bottom);ctx.stroke();ctx.setLineDash([]);ctx.fillStyle='#8da0b8';ctx.fillText(m===0?'now':m+'m',Math.min(right-19,Math.max(left,x-8)),h-7)});
+ [0,5,10,15].forEach(m=>{const x=left+m/15*pw;ctx.setLineDash([3,4]);ctx.strokeStyle='#31445b';ctx.beginPath();ctx.moveTo(x,top);ctx.lineTo(x,bottom);ctx.stroke();ctx.setLineDash([]);ctx.fillStyle='#8da0b8';ctx.fillText(m===15?'now':(15-m)+'m',Math.min(right-19,Math.max(left,x-8)),h-7)});
  [30,70].forEach(v=>{ctx.setLineDash([5,4]);ctx.strokeStyle=v===70?'#ff647c':'#20d69a';ctx.beginPath();ctx.moveTo(left,yy(v));ctx.lineTo(right,yy(v));ctx.stroke();ctx.setLineDash([])});
  const pts=rsiHistory.filter(p=>p.t>=start);if(pts.length){ctx.strokeStyle='#65a9ff';ctx.lineWidth=2;ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(xx(p.t),yy(p.v)):ctx.moveTo(xx(p.t),yy(p.v)));ctx.stroke();const p=pts[pts.length-1];ctx.fillStyle='#65a9ff';ctx.beginPath();ctx.arc(xx(p.t),yy(p.v),3,0,Math.PI*2);ctx.fill()}else{ctx.fillStyle='#8da0b8';ctx.fillText('Waiting for live RSI samples…',left+8,top+18)}
 }

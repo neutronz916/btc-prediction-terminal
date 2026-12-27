@@ -6,7 +6,7 @@
   "display": "standalone",
   "background_color": "#080d16",
   "theme_color": "#080d16",
-  "description": "Experimental BTC market dashboard with Binance.US data and Polymarket comparisons.",
+  "description": "Experimental BTC market dashboard with Coinbase BTC-USD spot, Binance indicators, and Polymarket comparisons.",
   "icons": [
     {
       "src": "icon.svg",

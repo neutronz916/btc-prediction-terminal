@@ -1,0 +1,18 @@
+{
+  "name": "BTC Prediction Terminal",
+  "short_name": "BTC Terminal",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#080d16",
+  "theme_color": "#080d16",
+  "description": "Experimental BTC market dashboard with Binance.US data and Polymarket comparisons.",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -29,7 +29,7 @@
  <article class="panel hcard" data-card="15m"><div class="hhead"><span class="eyebrow">15-minute outlook</span><span class="tag">15M</span></div><div class="direction neutral" id="dir-15m">WAITING</div><div class="strength" id="score-15m">Collecting market data…</div><div class="meter" id="meter-15m"><i style="width:0%"></i></div><div class="rowline"><span>Target / reference</span><b id="target-15m">—</b></div><div class="rowline"><span>Window closes</span><b id="close-15m">—</b></div><div class="rowline"><span>Polymarket</span><b id="pmmini-15m">Searching…</b></div></article>
  <article class="panel hcard" data-card="1h"><div class="hhead"><span class="eyebrow">1-hour outlook</span><span class="tag">1H</span></div><div class="direction neutral" id="dir-1h">WAITING</div><div class="strength" id="score-1h">Collecting market data…</div><div class="meter" id="meter-1h"><i style="width:0%"></i></div><div class="rowline"><span>Target / reference</span><b id="target-1h">—</b></div><div class="rowline"><span>Window closes</span><b id="close-1h">—</b></div><div class="rowline"><span>Polymarket</span><b id="pmmini-1h">Searching…</b></div></article>
 </section>
-<section class="panel section"><div class="sectionhead"><h2>Live RSI · rolling 15 minutes</h2><span class="pill" id="rsi-live-status">WAITING</span></div><div class="rsi-meta"><span>RSI 7 · 5-minute candles</span><span>Refreshes every 0.5s</span><span>Time divisions: 5m / 10m / 15m</span><strong class="rsi-value" id="rsi-live-value">—</strong></div><div class="rsi-chartbox"><canvas id="rsi-chart"></canvas></div><div class="rsi-meta"><span><i class="legenddot" style="background:#65a9ff"></i>RSI</span><span>Dashed guides: 70 overbought · 30 oversold</span></div></section>
+<section class="panel section"><div class="sectionhead"><h2>Live RSI · rolling 15 minutes</h2><span class="pill" id="rsi-live-status">WAITING</span></div><div class="rsi-meta"><span>RSI 7 · 5-minute candles</span><span>Refreshes every 0.5s</span><span>Time divisions: 5m / 10m / 15m</span><span id="rsi-divergence" class="pill">DIVERGENCE: SCANNING</span><strong class="rsi-value" id="rsi-live-value">—</strong></div><div class="rsi-chartbox"><canvas id="rsi-chart"></canvas></div><div class="rsi-meta"><span><i class="legenddot" style="background:#65a9ff"></i>RSI</span><span>Dashed guides: 70 overbought · 30 oversold</span></div></section>
 <section class="two section">
  <div class="panel"><div class="sectionhead"><h2>BTC price action</h2><span class="small">Binance.US 1-minute candles · Coinbase BTC-USD spot</span></div><div class="chartbox"><canvas id="chart"></canvas></div><div class="chartlegend"><span><i class="legenddot" style="background:#20d69a"></i>Price</span><span><i class="legenddot" style="background:#65a9ff"></i>EMA 20</span></div></div>
  <div class="panel"><div class="sectionhead"><h2>Signal diagnostics</h2><span class="pill" id="signalquality">WARMING UP</span></div><div class="kv">
@@ -210,10 +210,26 @@ function sampleLiveRsi(){
  if(!closes.length||!Number.isFinite(coinbasePrice))return;
  closes[closes.length-1]=coinbasePrice;
  const value=rsi(closes,7),now=Date.now();if(value===null)return;
- rsiHistory.push({t:now,v:value});while(rsiHistory.length&&rsiHistory[0].t<now-RSI_WINDOW)rsiHistory.shift();
+ rsiHistory.push({t:now,v:value,p:coinbasePrice});while(rsiHistory.length&&rsiHistory[0].t<now-RSI_WINDOW)rsiHistory.shift();
  $('rsi-live-value').textContent=value.toFixed(1);
  $('rsi-live-status').textContent=value>=70?'OVERBOUGHT':value<=30?'OVERSOLD':'NEUTRAL';
  $('rsi-live-status').className='pill '+(value>=70?'bad':value<=30?'good':'');drawRsiChart();
+}
+function detectRsiDivergence(pts){
+ const radius=12,minGap=30000, lows=[],highs=[];
+ for(let i=radius;i<pts.length-radius;i++){
+  const p=pts[i],near=pts.slice(i-radius,i+radius+1);
+  if(!Number.isFinite(p.p)||!Number.isFinite(p.v))continue;
+  if(near.every(q=>p.p<=q.p)&&near.some(q=>p.p<q.p))lows.push(p);
+  if(near.every(q=>p.p>=q.p)&&near.some(q=>p.p>q.p))highs.push(p);
+ }
+ const spaced=arr=>arr.filter((p,i)=>i===0||p.t-arr[i-1].t>=minGap);
+ const lo=spaced(lows),hi=spaced(highs),a=lo.at(-2),b=lo.at(-1),c=hi.at(-2),d=hi.at(-1);
+ const bull=a&&b&&b.p<a.p*.9997&&b.v>a.v+2.5;
+ const bear=c&&d&&d.p>c.p*1.0003&&d.v<c.v-2.5;
+ if(bull&&(!bear||b.t>d.t))return {type:'bullish',point:b,label:'↑ BULLISH DIVERGENCE'};
+ if(bear)return {type:'bearish',point:d,label:'↓ BEARISH DIVERGENCE'};
+ return null;
 }
 function drawRsiChart(){
  const c=$('rsi-chart');if(!c)return;const ctx=c.getContext('2d'),rect=c.getBoundingClientRect(),dpr=window.devicePixelRatio||1,w=Math.max(10,rect.width),h=Math.max(10,rect.height);
@@ -224,7 +240,10 @@ function drawRsiChart(){
  [0,30,50,70,100].forEach(v=>{const y=yy(v);ctx.beginPath();ctx.moveTo(left,y);ctx.lineTo(right,y);ctx.stroke();ctx.fillText(String(v),5,y+3)});
  [0,5,10,15].forEach(m=>{const x=left+m/15*pw;ctx.setLineDash([3,4]);ctx.strokeStyle='#31445b';ctx.beginPath();ctx.moveTo(x,top);ctx.lineTo(x,bottom);ctx.stroke();ctx.setLineDash([]);ctx.fillStyle='#8da0b8';ctx.fillText(m===15?'now':(15-m)+'m',Math.min(right-19,Math.max(left,x-8)),h-7)});
  [30,70].forEach(v=>{ctx.setLineDash([5,4]);ctx.strokeStyle=v===70?'#ff647c':'#20d69a';ctx.beginPath();ctx.moveTo(left,yy(v));ctx.lineTo(right,yy(v));ctx.stroke();ctx.setLineDash([])});
- const pts=rsiHistory.filter(p=>p.t>=start);if(pts.length){ctx.strokeStyle='#65a9ff';ctx.lineWidth=2;ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(xx(p.t),yy(p.v)):ctx.moveTo(xx(p.t),yy(p.v)));ctx.stroke();const p=pts[pts.length-1];ctx.fillStyle='#65a9ff';ctx.beginPath();ctx.arc(xx(p.t),yy(p.v),3,0,Math.PI*2);ctx.fill()}else{ctx.fillStyle='#8da0b8';ctx.fillText('Waiting for live RSI samples…',left+8,top+18)}
+ const pts=rsiHistory.filter(p=>p.t>=start);if(pts.length){ctx.strokeStyle='#65a9ff';ctx.lineWidth=2;ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(xx(p.t),yy(p.v)):ctx.moveTo(xx(p.t),yy(p.v)));ctx.stroke();const p=pts[pts.length-1];ctx.fillStyle='#65a9ff';ctx.beginPath();ctx.arc(xx(p.t),yy(p.v),3,0,Math.PI*2);ctx.fill();
+ const div=detectRsiDivergence(pts),badge=$('rsi-divergence');
+ if(div){const dx=xx(div.point.t),dy=yy(div.point.v),bull=div.type==='bullish';ctx.fillStyle=bull?'#20d69a':'#ff647c';ctx.font='bold 15px system-ui';ctx.textAlign='center';ctx.fillText(bull?'↑':'↓',dx,Math.max(top+15,Math.min(bottom-7,dy+(bull?18:-8))));ctx.font='bold 10px system-ui';ctx.textAlign=dx>right-105?'right':'left';ctx.fillText(bull?'BULL DIV':'BEAR DIV',dx+(dx>right-105?-7:7),Math.max(top+10,Math.min(bottom-8,dy+(bull?30:-20))));ctx.textAlign='left';badge.textContent=div.label;badge.className='pill '+(bull?'good':'bad')}else{badge.textContent='DIVERGENCE: NONE';badge.className='pill'}
+ }else{ctx.fillStyle='#8da0b8';ctx.fillText('Waiting for live RSI samples…',left+8,top+18);$('rsi-divergence').textContent='DIVERGENCE: SCANNING'}
 }
 function drawChart(){
  const c=$('chart'),ctx=c.getContext('2d'),rect=c.getBoundingClientRect(),dpr=window.devicePixelRatio||1,w=Math.max(10,rect.width),h=Math.max(10,rect.height);

@@ -15,9 +15,9 @@
 </style>
 </head>
 <body><div class="wrap">
-<header class="top"><div class="brand"><div class="logo">₿</div><div><h1>BTC PREDICTION TERMINAL</h1><div class="sub">BINANCE.US × POLYMARKET · EXPERIMENTAL SIGNALS</div></div></div><div class="status"><i class="dot" id="wsdot"></i><span id="wsstatus">Connecting feed…</span></div></header>
+<header class="top"><div class="brand"><div class="logo">₿</div><div><h1>BTC PREDICTION TERMINAL</h1><div class="sub">COINBASE BTC-USD + BINANCE INDICATORS × POLYMARKET</div></div></div><div class="status"><i class="dot" id="wsdot"></i><span id="wsstatus">Connecting feed…</span></div></header>
 <section class="pricebar">
- <div class="panel pricepanel"><div class="eyebrow">BTC / USDT · USD proxy</div><div class="bigprice" id="spot">—</div><div class="small"><span id="daychange">Waiting for ticker</span> · <span id="lasttick">—</span></div></div>
+ <div class="panel pricepanel"><div class="eyebrow">COINBASE BTC / USD · LIVE SPOT</div><div class="bigprice" id="spot">—</div><div class="small"><span id="daychange">Waiting for ticker</span> · <span id="lasttick">—</span></div></div>
  <div class="panel"><div class="eyebrow">24h volume</div><div class="metric" id="volume">—</div><div class="small">BTC</div></div>
  <div class="panel"><div class="eyebrow">RSI (14)</div><div class="metric" id="rsi">—</div><div class="small">1-minute candles</div></div>
  <div class="panel"><div class="eyebrow">Order book imbalance</div><div class="metric" id="imbalance">—</div><div class="small">Top 5 levels · snapshot stream</div></div>
@@ -29,7 +29,7 @@
  <article class="panel hcard" data-card="1h"><div class="hhead"><span class="eyebrow">1-hour outlook</span><span class="tag">1H</span></div><div class="direction neutral" id="dir-1h">WAITING</div><div class="strength" id="score-1h">Collecting market data…</div><div class="meter" id="meter-1h"><i style="width:0%"></i></div><div class="rowline"><span>Target / reference</span><b id="target-1h">—</b></div><div class="rowline"><span>Window closes</span><b id="close-1h">—</b></div><div class="rowline"><span>Polymarket</span><b id="pmmini-1h">Searching…</b></div></article>
 </section>
 <section class="two section">
- <div class="panel"><div class="sectionhead"><h2>BTC price action</h2><span class="small">1-minute candles · recent history</span></div><div class="chartbox"><canvas id="chart"></canvas></div><div class="chartlegend"><span><i class="legenddot" style="background:#20d69a"></i>Price</span><span><i class="legenddot" style="background:#65a9ff"></i>EMA 20</span></div></div>
+ <div class="panel"><div class="sectionhead"><h2>BTC price action</h2><span class="small">Binance.US 1-minute candles · Coinbase BTC-USD spot</span></div><div class="chartbox"><canvas id="chart"></canvas></div><div class="chartlegend"><span><i class="legenddot" style="background:#20d69a"></i>Price</span><span><i class="legenddot" style="background:#65a9ff"></i>EMA 20</span></div></div>
  <div class="panel"><div class="sectionhead"><h2>Signal diagnostics</h2><span class="pill" id="signalquality">WARMING UP</span></div><div class="kv">
  <div class="kvitem"><div class="eyebrow">EMA 9 / 20</div><div class="metric" id="ema">—</div><div class="small" id="emadetail">—</div></div>
  <div class="kvitem"><div class="eyebrow">MACD</div><div class="metric" id="macd">—</div><div class="small">12 / 26 / 9</div></div>
@@ -38,8 +38,8 @@
  </div><div class="notice" id="explain">Signal explanations will appear when enough candle data is available. A model score is not a calibrated probability.</div></div>
 </section>
 <section class="two section">
- <div class="panel"><div class="sectionhead"><h2>Polymarket comparison</h2><span class="small" id="pmupdated">Not yet checked</span></div><div id="pmcontent"><div class="small">Searching for active BTC up/down markets that explicitly match each horizon…</div></div><div class="small" style="margin-top:10px">Market prices are approximate implied odds, not guaranteed outcomes. No unrelated markets are substituted.</div></div>
- <div class="panel"><div class="sectionhead"><h2>Locked predictions</h2><span class="pill" id="logcount">0 tracked</span></div><div class="small" style="margin-bottom:8px">One prediction is recorded per interval boundary while this app is open. Resolved outcomes are saved on this device.</div><div class="log" id="log"><div class="small">No locked predictions yet.</div></div></div>
+ <div class="panel"><div class="sectionhead"><h2>Polymarket comparison</h2><span class="small" id="pmupdated">Not yet checked</span></div><div id="pmcontent"><div class="small">Searching for active BTC up/down markets that explicitly match each horizon…</div></div><div class="small" style="margin-top:10px">Market prices are approximate implied odds. Settlement source is read from each contract's rules; Coinbase spot is a comparison, not assumed to be the settlement feed. No unrelated markets are substituted.</div></div>
+ <div class="panel"><div class="sectionhead"><h2>Locked predictions</h2><span class="pill" id="logcount">0 tracked</span></div><div class="small" style="margin-bottom:8px">One prediction is recorded per interval boundary using Coinbase BTC-USD as a spot proxy; this is not the contract settlement feed. Resolved outcomes are saved on this device.</div><div class="log" id="log"><div class="small">No locked predictions yet.</div></div></div>
 </section>
 <div class="notice">Experimental market analysis only — not financial advice. Predictions can be wrong, Polymarket markets may not exist for every horizon, and displayed scores are heuristic until independently calibrated on a sufficiently large resolved sample. No trade execution or betting is provided.</div>
 <div class="footer">Public read-only data · No exchange login or wallet connection · Local prediction history stored in this browser<br>Keep this page open for live tracking; browser background suspension may pause updates.</div>
@@ -50,7 +50,7 @@
 const $=id=>document.getElementById(id), fmt=n=>Number.isFinite(n)?n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}):'—';
 const fmtPct=n=>Number.isFinite(n)?(n>=0?'+':'')+n.toFixed(2)+'%':'—';
 const horizons={'5m':300000,'15m':900000,'1h':3600000};
-let price=null,dayChange=null,volume=null,lastTick=0, candles=[], bids=[], asks=[], bookAt=0, ws=null, wsRetry=1000, marketMatches={}, model={}, lastUi=0, lastPm=0, predictions=loadLog();
+let price=null,coinbasePrice=null,binancePrice=null,dayChange=null,volume=null,lastTick=0,coinbaseTick=0,candles=[], bids=[], asks=[], bookAt=0, ws=null, coinbaseWs=null, wsRetry=1000, marketMatches={}, model={}, lastUi=0, lastPm=0, predictions=loadLog();
 function loadLog(){try{return JSON.parse(localStorage.getItem('btcpt-log')||'[]')}catch{return[]}}
 function saveLog(){try{localStorage.setItem('btcpt-log',JSON.stringify(predictions.slice(-500)))}catch{}}
 function fmtTime(t){return new Date(t).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'})}
@@ -62,15 +62,16 @@ async function getJson(url,timeout=8000){const c=new AbortController(),t=setTime
 function connect(){
  try{ws=new WebSocket('wss://stream.binance.us:9443/stream?streams=btcusdt@trade/btcusdt@kline_1m/btcusdt@depth5@100ms/btcusdt@ticker')}
  catch(e){setStatus(false,'WebSocket unavailable');scheduleReconnect();return}
- ws.onopen=()=>{wsRetry=1000;setStatus(true,'Binance.US live')};
- ws.onmessage=e=>{try{const msg=JSON.parse(e.data),d=msg.data||msg,s=msg.stream||'';if(s.includes('@trade')){price=+d.p;lastTick=Date.now()}
+ ws.onopen=()=>{wsRetry=1000;setStatus(true,'Binance indicators · Coinbase spot live')};
+ ws.onmessage=e=>{try{const msg=JSON.parse(e.data),d=msg.data||msg,s=msg.stream||'';if(s.includes('@trade')){binancePrice=+d.p;lastTick=Date.now()}
  else if(s.includes('@kline_1m')){const k=d.k;upsertCandle({t:k.t,o:+k.o,h:+k.h,l:+k.l,c:+k.c,v:+k.v,q:+k.q,closed:k.x})}
  else if(s.includes('@depth5')){bids=(d.b||[]).map(x=>[+x[0],+x[1]]);asks=(d.a||[]).map(x=>[+x[0],+x[1]]);bookAt=Date.now()}
- else if(s.includes('@ticker')){if(d.c)price=+d.c;if(d.P)dayChange=+d.P;if(d.v)volume=+d.v;lastTick=Date.now()}
+ else if(s.includes('@ticker')){if(d.c)binancePrice=+d.c;if(d.P)dayChange=+d.P;if(d.v)volume=+d.v;lastTick=Date.now()}
  }catch(err){}};
  ws.onerror=()=>setStatus(false,'Feed error');
  ws.onclose=()=>{setStatus(false,'Reconnecting…');scheduleReconnect()};
 }
+function connectCoinbase(){try{coinbaseWs=new WebSocket('wss://ws-feed.exchange.coinbase.com');coinbaseWs.onopen=()=>coinbaseWs.send(JSON.stringify({type:'subscribe',product_ids:['BTC-USD'],channels:['ticker']}));coinbaseWs.onmessage=e=>{try{const d=JSON.parse(e.data);if(d.type==='ticker'&&d.product_id==='BTC-USD'&&Number.isFinite(+d.price)){coinbasePrice=+d.price;price=coinbasePrice;coinbaseTick=Date.now()}}catch(_){}};coinbaseWs.onclose=()=>setTimeout(connectCoinbase,3000);coinbaseWs.onerror=()=>{try{coinbaseWs.close()}catch(_){}}}catch(_){setTimeout(connectCoinbase,5000)}}
 function scheduleReconnect(){setTimeout(connect,wsRetry);wsRetry=Math.min(wsRetry*1.7,20000)}
 function upsertCandle(c){const i=candles.findIndex(x=>x.t===c.t);if(i>=0)candles[i]=c;else{candles.push(c);candles.sort((a,b)=>a.t-b.t);candles=candles.slice(-300)}}
 async function initCandles(){try{const a=await getJson('https://api.binance.us/api/v3/klines?symbol=BTCUSDT&interval=1m&limit=240');candles=a.map(k=>({t:k[0],o:+k[1],h:+k[2],l:+k[3],c:+k[4],v:+k[5],q:+k[7],closed:true}));}catch(e){console.warn('Kline history unavailable',e)}}
@@ -103,8 +104,8 @@ function signalFor(h,m){
 }
 function nQuality(m){return candles.length>=80&&Date.now()-lastTick<5000?'GOOD':candles.length>=30?'LIMITED':'LOW'}
 function render(){
- const m=calc();model=m||{};
- if(price){$('spot').textContent='$'+fmt(price);$('lasttick').textContent=lastTick?'Updated '+fmtTime(lastTick):'Waiting';}
+ price=coinbasePrice;const m=calc();model=m||{};
+ if(price){$('spot').textContent='$'+fmt(price);$('lasttick').textContent=coinbaseTick?'Coinbase updated '+fmtTime(coinbaseTick):'Waiting for Coinbase';}
  $('daychange').textContent=dayChange===null?'24h change unavailable':fmtPct(dayChange);$('daychange').className=dayChange>=0?'positive':'negative';
  $('volume').textContent=volume?volume.toLocaleString('en-US',{maximumFractionDigits:0}):'—';
  if(m){
@@ -127,13 +128,13 @@ function render(){
 function nextBoundary(now,ms){return (Math.floor(now/ms)+1)*ms}
 function boundary(now,ms){return Math.floor(now/ms)*ms}
 function lockAndResolve(){
- if(!price)return;const now=Date.now();
+ if(!coinbasePrice)return;const now=Date.now();
  for(const [h,ms] of Object.entries(horizons)){
  const b=boundary(now,ms),key=h+':'+b;
  if(!predictions.some(p=>p.key===key)){
- const sig=signalFor(h,calc());if(sig){predictions.unshift({key,h,start:b,end:b+ms,created:now,entry:price,dir:sig.dir,score:sig.score,strength:sig.strength,quality:sig.quality,resolved:false,late:now-b>5000});saveLog()}
+ const sig=signalFor(h,calc());if(sig){predictions.unshift({key,h,start:b,end:b+ms,created:now,entry:coinbasePrice,dir:sig.dir,score:sig.score,strength:sig.strength,quality:sig.quality,resolved:false,late:now-b>5000});saveLog()}
  }
- for(const p of predictions){if(p.h===h&&!p.resolved&&now>=p.end){p.exit=price;p.resolved=true;p.actual=price>p.entry?'UP':price<p.entry?'DOWN':'FLAT';p.correct=p.dir==='NEUTRAL'?p.actual==='FLAT':p.dir===p.actual; p.resolvedAt=now;saveLog()}}
+ for(const p of predictions){if(p.h===h&&!p.resolved&&now>=p.end){p.exit=coinbasePrice;p.resolved=true;p.actual=coinbasePrice>p.entry?'UP':coinbasePrice<p.entry?'DOWN':'FLAT';p.correct=p.dir==='NEUTRAL'?p.actual==='FLAT':p.dir===p.actual; p.resolvedAt=now;saveLog()}}
  }
 }
 function renderLog(){
@@ -182,9 +183,9 @@ function renderMarkets(){
  const content=$('pmcontent');let rows='';
  for(const h of Object.keys(horizons)){
  const mk=marketMatches[h];if(!mk){rows+=`<div class="marketrow"><div><div class="marketname">${h.toUpperCase()} · No matching live market</div><div class="small">No exact BTC up/down contract found</div></div><span class="pill warn">NO MATCH</span><span class="small">—</span></div>`;$('pmmini-'+h).textContent='No match';continue}
- const up=mk._up,down=mk._down,sig=signalFor(h,model);
+ const up=mk._up,down=mk._down,sig=signalFor(h,model);const ruleText=String(mk.description||mk._event?.description||'');const source=/chainlink/i.test(ruleText)?(/twap/i.test(ruleText)?'Chainlink BTC/USD 60s TWAP':'Chainlink BTC/USD'):/coinbase/i.test(ruleText)?'Coinbase BTC-USD':/binance/i.test(ruleText)?'Binance BTC/USDT':'Check contract rules';
  const align=!sig||!Number.isFinite(up)?'INSUFFICIENT':(sig.dir==='UP'&&up>=.55)||(sig.dir==='DOWN'&&up<=.45)||(sig.dir==='NEUTRAL'&&up>.45&&up<.55)?'ALIGNED':'DISAGREEMENT';
- rows+=`<div class="marketrow"><div><div class="marketname">${h.toUpperCase()} · ${esc(mk.question||mk._event?.title||'BTC market')}</div><div class="small">${mk._time?'Odds updated '+fmtTime(mk._time):'Price unavailable'} · <a target="_blank" rel="noopener" href="https://polymarket.com/event/${encodeURIComponent(mk._slug||'')}">Open market ↗</a></div><div class="small">Model: ${sig?sig.dir+' · strength '+sig.strength+'/100':'insufficient data'} · ${align==='INSUFFICIENT'?'No comparison':align==='ALIGNED'?'Direction broadly aligned':'Direction differs from market odds'}</div></div><div><div class="odds uptext">${Number.isFinite(up)?pct(up):'—'}</div><div class="small">UP</div></div><div><div class="odds downtext">${Number.isFinite(down)?pct(down):'—'}</div><div class="small">DOWN</div><span class="pill ${align==='ALIGNED'?'good':align==='DISAGREEMENT'?'warn':''}">${align}</span></div></div>`;
+ rows+=`<div class="marketrow"><div><div class="marketname">${h.toUpperCase()} · ${esc(mk.question||mk._event?.title||'BTC market')}</div><div class="small">Settlement: ${esc(source)} · ${mk._time?'Odds updated '+fmtTime(mk._time):'Price unavailable'} · <a target="_blank" rel="noopener" href="https://polymarket.com/event/${encodeURIComponent(mk._slug||'')}">Open market ↗</a></div><div class="small">Model: ${sig?sig.dir+' · strength '+sig.strength+'/100':'insufficient data'} · ${align==='INSUFFICIENT'?'No comparison':align==='ALIGNED'?'Direction broadly aligned':'Direction differs from market odds'}</div></div><div><div class="odds uptext">${Number.isFinite(up)?pct(up):'—'}</div><div class="small">UP</div></div><div><div class="odds downtext">${Number.isFinite(down)?pct(down):'—'}</div><div class="small">DOWN</div><span class="pill ${align==='ALIGNED'?'good':align==='DISAGREEMENT'?'warn':''}">${align}</span></div></div>`;
  $('pmmini-'+h).textContent=Number.isFinite(up)?'UP '+pct(up):'Price unavailable';
  }
  content.innerHTML=rows||'<div class="small">No active Polymarket BTC markets found.</div>';
@@ -208,7 +209,7 @@ $('refresh').addEventListener('click',async()=>{await initCandles();await refres
 document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));b.classList.add('active');document.querySelectorAll('.hcard').forEach(x=>x.classList.toggle('selected',x.dataset.card===b.dataset.h))}));
 window.addEventListener('resize',drawChart);
 (async()=>{
- await initCandles();await refreshBook();connect();refreshAll();await discoverMarkets();
+ await initCandles();await refreshBook();connect();connectCoinbase();refreshAll();await discoverMarkets();
  setInterval(refreshAll,1000); // UI + prediction evaluation tick; data itself updates on the websocket
  setInterval(refreshBook,5000);
  setInterval(discoverMarkets,30000); // conservative public market discovery cadence

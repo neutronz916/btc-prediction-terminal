@@ -123,7 +123,7 @@ function render(){
  $('imbalance').textContent=m.imb===null?'—':(m.imb>0?'+':'')+(m.imb*100).toFixed(1)+'%';$('imbalance').className='metric '+(m.imb>0?'positive':m.imb<0?'negative':'neutral');
  $('ema').textContent=fmt(m.e9)+' / '+fmt(m.e21);$('emadetail').textContent=m.e9>m.e21?'5m trend bullish':'5m trend bearish';
  $('ema15').textContent=fmt(m.e15);$('ema15detail').textContent=price>m.e15?'Price above · bullish':'Price below · bearish';
- $('bb').textContent='
+ $('bb').textContent=fmt(m.lower)+' / '+fmt(m.upper);$('bbdetail').textContent='Mid '+fmt(m.bbmid);
  $('momentum').textContent=fmtPct(m.mom1)+' / '+fmtPct(m.mom5);
  $('signalquality').textContent=m.quality+' DATA';$('signalquality').className='pill '+(m.quality==='GOOD'?'good':'warn');
  $('explain').textContent='Main inputs: '+(signalFor('5m',m)?.parts.slice(0,5).join(' · ')||'calculating')+'. Scores are heuristic and not calibrated probabilities.';

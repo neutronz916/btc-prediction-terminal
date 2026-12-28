@@ -29,7 +29,7 @@
  <article class="panel hcard" data-card="15m"><div class="hhead"><span class="eyebrow">15-minute outlook</span><span class="tag">15M</span></div><div class="direction neutral" id="dir-15m">WAITING</div><div class="strength" id="score-15m">Collecting market data…</div><div class="meter" id="meter-15m"><i style="width:0%"></i></div><div class="rowline"><span>Target / reference</span><b id="target-15m">—</b></div><div class="rowline"><span>Window closes</span><b id="close-15m">—</b></div><div class="rowline"><span>Polymarket</span><b id="pmmini-15m">Searching…</b></div></article>
  <article class="panel hcard" data-card="1h"><div class="hhead"><span class="eyebrow">1-hour outlook</span><span class="tag">1H</span></div><div class="direction neutral" id="dir-1h">WAITING</div><div class="strength" id="score-1h">Collecting market data…</div><div class="meter" id="meter-1h"><i style="width:0%"></i></div><div class="rowline"><span>Target / reference</span><b id="target-1h">—</b></div><div class="rowline"><span>Window closes</span><b id="close-1h">—</b></div><div class="rowline"><span>Polymarket</span><b id="pmmini-1h">Searching…</b></div></article>
 </section>
-<section class="panel section"><div class="sectionhead"><h2>Live RSI · rolling 15 minutes</h2><span class="pill" id="rsi-live-status">WAITING</span></div><div class="rsi-meta"><span>RSI 7 · 5-minute candles</span><span>Refreshes every 0.5s</span><span>Time divisions: 5m / 10m / 15m</span><span id="rsi-divergence" class="pill">DIVERGENCE: SCANNING</span><strong class="rsi-value" id="rsi-live-value">—</strong></div><div class="rsi-chartbox"><canvas id="rsi-chart"></canvas></div><div class="rsi-meta"><span><i class="legenddot" style="background:#65a9ff"></i>RSI</span><span>Dashed guides: 70 overbought · 30 oversold</span></div></section>
+<section class="panel section"><div class="sectionhead"><h2>Live RSI · rolling 15 minutes</h2><span class="pill" id="rsi-live-status">WAITING</span></div><div class="rsi-meta"><span>RSI 7 · 5-minute candles</span><span>Refreshes every 0.5s</span><span>Time divisions: 5m / 10m / 15m</span><span id="rsi-divergence" class="pill">DIVERGENCE: SCANNING</span><span id="reversal-status" class="pill">REVERSAL: SCANNING</span><strong class="rsi-value" id="rsi-live-value">—</strong></div><div class="rsi-chartbox"><canvas id="rsi-chart"></canvas></div><div class="rsi-meta"><span><i class="legenddot" style="background:#65a9ff"></i>RSI</span><span>Dashed guides: 70 overbought · 30 oversold</span></div></section>
 <section class="two section">
  <div class="panel"><div class="sectionhead"><h2>BTC price action</h2><span class="small">Binance.US 1-minute candles · Coinbase BTC-USD spot</span></div><div class="chartbox"><canvas id="chart"></canvas></div><div class="chartlegend"><span><i class="legenddot" style="background:#20d69a"></i>Price</span><span><i class="legenddot" style="background:#65a9ff"></i>EMA 20</span></div></div>
  <div class="panel"><div class="sectionhead"><h2>Signal diagnostics</h2><span class="pill" id="signalquality">WARMING UP</span></div><div class="kv">
@@ -216,7 +216,7 @@ function sampleLiveRsi(){
  $('rsi-live-status').className='pill '+(value>=70?'bad':value<=30?'good':'');drawRsiChart();
 }
 function detectRsiDivergence(pts){
- const radius=12,minGap=30000, lows=[],highs=[];
+ const radius=12,minGap=30000,lows=[],highs=[];
  for(let i=radius;i<pts.length-radius;i++){
   const p=pts[i],near=pts.slice(i-radius,i+radius+1);
   if(!Number.isFinite(p.p)||!Number.isFinite(p.v))continue;
@@ -231,6 +231,33 @@ function detectRsiDivergence(pts){
  if(bear)return {type:'bearish',point:d,label:'↓ BEARISH DIVERGENCE'};
  return null;
 }
+let reversalSetup=null;
+function startReversalSetup(marker,pts){
+ const prior=pts.filter(p=>p.t<marker.t&&p.t>=marker.t-90000);
+ if(prior.length<4)return;
+ const trigger=marker.type==='bullish'?Math.max(...prior.map(p=>p.p)):Math.min(...prior.map(p=>p.p));
+ reversalSetup={type:marker.type,t:marker.t,divergencePrice:marker.p,trigger,status:'potential'};
+}
+function updateReversalSetup(pts){
+ if(!reversalSetup)return;
+ const after=pts.filter(p=>p.t>reversalSetup.t);
+ if(!after.length)return;
+ const latest=after[after.length-1].p,s=reversalSetup;
+ if(s.type==='bullish'){
+  if(latest<s.divergencePrice*.9995)s.status='failed';
+  else if(latest>s.trigger*1.0002)s.status='confirmed';
+ }else{
+  if(latest>s.divergencePrice*1.0005)s.status='failed';
+  else if(latest<s.trigger*.9998)s.status='confirmed';
+ }
+}
+function renderReversalStatus(){
+ const el=$('reversal-status');if(!el)return;
+ if(!reversalSetup){el.textContent='REVERSAL: WAITING';el.className='pill';return}
+ const s=reversalSetup,dir=s.type==='bullish'?'BULLISH':'BEARISH';
+ el.textContent=s.status==='potential'?'POTENTIAL '+dir+' · WAITING FOR BREAK':s.status==='confirmed'?'CONFIRMED '+dir+' REVERSAL':'FAILED '+dir+' REVERSAL';
+ el.className='pill '+(s.status==='confirmed'?'good':s.status==='failed'?'bad':'warn');
+}
 function drawRsiChart(){
  const c=$('rsi-chart');if(!c)return;const ctx=c.getContext('2d'),rect=c.getBoundingClientRect(),dpr=window.devicePixelRatio||1,w=Math.max(10,rect.width),h=Math.max(10,rect.height);
  if(c.width!==Math.floor(w*dpr)||c.height!==Math.floor(h*dpr)){c.width=Math.floor(w*dpr);c.height=Math.floor(h*dpr)}
@@ -243,10 +270,15 @@ function drawRsiChart(){
  const pts=rsiHistory.filter(p=>p.t>=start);if(pts.length){ctx.strokeStyle='#65a9ff';ctx.lineWidth=2;ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(xx(p.t),yy(p.v)):ctx.moveTo(xx(p.t),yy(p.v)));ctx.stroke();const p=pts[pts.length-1];ctx.fillStyle='#65a9ff';ctx.beginPath();ctx.arc(xx(p.t),yy(p.v),3,0,Math.PI*2);ctx.fill();
  const div=detectRsiDivergence(pts),badge=$('rsi-divergence');
  if(div&&!divergenceMarkers.some(m=>m.type===div.type&&m.t===div.point.t)){
-  divergenceMarkers.push({type:div.type,t:div.point.t,v:div.point.v,p:div.point.p,label:div.label});
+  const marker={type:div.type,t:div.point.t,v:div.point.v,p:div.point.p,label:div.label};
+  divergenceMarkers.push(marker);
+  startReversalSetup(marker,pts);
  }
  // Keep each signal pinned to its original RSI sample until that sample leaves the rolling 15-minute window.
  for(let i=divergenceMarkers.length-1;i>=0;i--)if(divergenceMarkers[i].t<start)divergenceMarkers.splice(i,1);
+ if(reversalSetup&&reversalSetup.t<start)reversalSetup=null;
+ updateReversalSetup(pts);
+ renderReversalStatus();
  divergenceMarkers.forEach(marker=>{
   const dx=xx(marker.t),dy=yy(marker.v),bull=marker.type==='bullish';
   ctx.fillStyle=bull?'#20d69a':'#ff647c';ctx.font='bold 15px system-ui';ctx.textAlign='center';

@@ -56,7 +56,7 @@ const $=id=>document.getElementById(id), fmt=n=>Number.isFinite(n)?n.toLocaleStr
 const fmtPct=n=>Number.isFinite(n)?(n>=0?'+':'')+n.toFixed(2)+'%':'—';
 const horizons={'5m':300000,'15m':900000,'1h':3600000};
 let price=null,coinbasePrice=null,binancePrice=null,dayChange=null,volume=null,lastTick=0,coinbaseTick=0,candles=[], bids=[], asks=[], bookAt=0, ws=null, coinbaseWs=null, wsRetry=1000, marketMatches={}, model={}, lastUi=0, lastPm=0, predictions=loadLog();
-const rsiHistory=[]; const RSI_WINDOW=15*60*1000, RSI_SAMPLE_MS=500;
+const rsiHistory=[]; const divergenceMarkers=[]; const RSI_WINDOW=15*60*1000, RSI_SAMPLE_MS=500;
 function loadLog(){try{return JSON.parse(localStorage.getItem('btcpt-log')||'[]')}catch{return[]}}
 function saveLog(){try{localStorage.setItem('btcpt-log',JSON.stringify(predictions.slice(-500)))}catch{}}
 function fmtTime(t){return new Date(t).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'})}
@@ -242,7 +242,22 @@ function drawRsiChart(){
  [30,70].forEach(v=>{ctx.setLineDash([5,4]);ctx.strokeStyle=v===70?'#ff647c':'#20d69a';ctx.beginPath();ctx.moveTo(left,yy(v));ctx.lineTo(right,yy(v));ctx.stroke();ctx.setLineDash([])});
  const pts=rsiHistory.filter(p=>p.t>=start);if(pts.length){ctx.strokeStyle='#65a9ff';ctx.lineWidth=2;ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(xx(p.t),yy(p.v)):ctx.moveTo(xx(p.t),yy(p.v)));ctx.stroke();const p=pts[pts.length-1];ctx.fillStyle='#65a9ff';ctx.beginPath();ctx.arc(xx(p.t),yy(p.v),3,0,Math.PI*2);ctx.fill();
  const div=detectRsiDivergence(pts),badge=$('rsi-divergence');
- if(div){const dx=xx(div.point.t),dy=yy(div.point.v),bull=div.type==='bullish';ctx.fillStyle=bull?'#20d69a':'#ff647c';ctx.font='bold 15px system-ui';ctx.textAlign='center';ctx.fillText(bull?'↑':'↓',dx,Math.max(top+15,Math.min(bottom-7,dy+(bull?18:-8))));ctx.font='bold 10px system-ui';ctx.textAlign=dx>right-105?'right':'left';ctx.fillText(bull?'BULL DIV':'BEAR DIV',dx+(dx>right-105?-7:7),Math.max(top+10,Math.min(bottom-8,dy+(bull?30:-20))));ctx.textAlign='left';badge.textContent=div.label;badge.className='pill '+(bull?'good':'bad')}else{badge.textContent='DIVERGENCE: NONE';badge.className='pill'}
+ if(div&&!divergenceMarkers.some(m=>m.type===div.type&&m.t===div.point.t)){
+  divergenceMarkers.push({type:div.type,t:div.point.t,v:div.point.v,p:div.point.p,label:div.label});
+ }
+ // Keep each signal pinned to its original RSI sample until that sample leaves the rolling 15-minute window.
+ for(let i=divergenceMarkers.length-1;i>=0;i--)if(divergenceMarkers[i].t<start)divergenceMarkers.splice(i,1);
+ divergenceMarkers.forEach(marker=>{
+  const dx=xx(marker.t),dy=yy(marker.v),bull=marker.type==='bullish';
+  ctx.fillStyle=bull?'#20d69a':'#ff647c';ctx.font='bold 15px system-ui';ctx.textAlign='center';
+  ctx.fillText(bull?'↑':'↓',dx,Math.max(top+15,Math.min(bottom-7,dy+(bull?18:-8))));
+  ctx.font='bold 10px system-ui';ctx.textAlign=dx>right-105?'right':'left';
+  ctx.fillText(bull?'BULL DIV':'BEAR DIV',dx+(dx>right-105?-7:7),Math.max(top+10,Math.min(bottom-8,dy+(bull?30:-20))));
+ });
+ ctx.textAlign='left';
+ const latest=divergenceMarkers.at(-1);
+ if(latest){badge.textContent=latest.label+(divergenceMarkers.length>1?' · '+divergenceMarkers.length+' on chart':'');badge.className='pill '+(latest.type==='bullish'?'good':'bad')}
+ else{badge.textContent='DIVERGENCE: NONE';badge.className='pill'}
  }else{ctx.fillStyle='#8da0b8';ctx.fillText('Waiting for live RSI samples…',left+8,top+18);$('rsi-divergence').textContent='DIVERGENCE: SCANNING'}
 }
 function drawChart(){

@@ -469,7 +469,7 @@ function drawChart(){
  if(unique.length){ctx.strokeStyle='#20d69a';ctx.lineWidth=2;ctx.beginPath();unique.forEach((p,i)=>i?ctx.lineTo(x(p.t),y(p.p)):ctx.moveTo(x(p.t),y(p.p)));ctx.stroke();const last=unique.at(-1);ctx.fillStyle='#20d69a';ctx.beginPath();ctx.arc(x(last.t),y(last.p),2.5,0,Math.PI*2);ctx.fill()}
  if(Number.isFinite(price)){ctx.fillStyle='#dce9f8';ctx.font='bold 10px system-ui';ctx.textAlign='right';ctx.fillText('$'+fmt(price),right-2,top+10);ctx.textAlign='left'}
  ctx.fillStyle='#8da0b8';ctx.font='10px system-ui';ctx.fillText(priceChartRange+'m ago',left,bottom+17);ctx.textAlign='right';ctx.fillText('now',right,bottom+17);ctx.textAlign='left';
- const info=$('price-chart-reference');if(info)info.textContent='Coinbase live ticks · '+priceChartRange+'m · '+(Number.isFinite(strike)?'Strike 
+ const info=$('price-chart-reference');if(info)info.textContent='Live price · '+priceChartRange+'m · '+(Number.isFinite(strike)?'Strike 
 }
 function refreshAll(){render();lockAndResolve()}
 $('refresh').addEventListener('click',async()=>{await initCandles();await refreshBook();await discoverMarkets();refreshAll()});
@@ -494,7 +494,7 @@ if ('serviceWorker' in navigator) {
  if(unique.length){ctx.strokeStyle='#20d69a';ctx.lineWidth=2;ctx.beginPath();unique.forEach((p,i)=>i?ctx.lineTo(x(p.t),y(p.p)):ctx.moveTo(x(p.t),y(p.p)));ctx.stroke();const last=unique.at(-1);ctx.fillStyle='#20d69a';ctx.beginPath();ctx.arc(x(last.t),y(last.p),2.5,0,Math.PI*2);ctx.fill()}
  if(Number.isFinite(price)){ctx.fillStyle='#dce9f8';ctx.font='bold 10px system-ui';ctx.textAlign='right';ctx.fillText('$'+fmt(price),right-2,top+10);ctx.textAlign='left'}
  ctx.fillStyle='#8da0b8';ctx.font='10px system-ui';ctx.fillText(priceChartRange+'m ago',left,bottom+17);ctx.textAlign='right';ctx.fillText('now',right,bottom+17);ctx.textAlign='left';
- const info=$('price-chart-reference');if(info)info.textContent='Coinbase live ticks · '+priceChartRange+'m · '+(Number.isFinite(strike)?'Strike '+'+' | +$40 target '+'+' | -$40 target '+'+(verified?' · verified':' · provisional*'):'Waiting for Polymarket strike');
+ const info=$('price-chart-reference');if(info)info.textContent='Coinbase live ticks · '+priceChartRange+'m · '+(Number.isFinite(strike)?'Strike '+money(strike)+' | +$40 '+money(strike+40)+' | -$40 '+money(strike-40):'Waiting for Polymarket strike');
 }
 function refreshAll(){render();lockAndResolve()}
 $('refresh').addEventListener('click',async()=>{await initCandles();await refreshBook();await discoverMarkets();refreshAll()});
@@ -519,7 +519,7 @@ if ('serviceWorker' in navigator) {
  if(unique.length){ctx.strokeStyle='#20d69a';ctx.lineWidth=2;ctx.beginPath();unique.forEach((p,i)=>i?ctx.lineTo(x(p.t),y(p.p)):ctx.moveTo(x(p.t),y(p.p)));ctx.stroke();const last=unique.at(-1);ctx.fillStyle='#20d69a';ctx.beginPath();ctx.arc(x(last.t),y(last.p),2.5,0,Math.PI*2);ctx.fill()}
  if(Number.isFinite(price)){ctx.fillStyle='#dce9f8';ctx.font='bold 10px system-ui';ctx.textAlign='right';ctx.fillText('$'+fmt(price),right-2,top+10);ctx.textAlign='left'}
  ctx.fillStyle='#8da0b8';ctx.font='10px system-ui';ctx.fillText(priceChartRange+'m ago',left,bottom+17);ctx.textAlign='right';ctx.fillText('now',right,bottom+17);ctx.textAlign='left';
- const info=$('price-chart-reference');if(info)info.textContent='Coinbase live ticks · '+priceChartRange+'m · '+(Number.isFinite(strike)?'Strike '+'+' | +$40 target '+'+' | -$40 target '+'+(verified?' · verified':' · provisional*'):'Waiting for Polymarket strike');
+ const info=$('price-chart-reference');if(info)info.textContent='Coinbase live ticks · '+priceChartRange+'m · '+(Number.isFinite(strike)?'Strike '+money(strike)+' | +$40 '+money(strike+40)+' | -$40 '+money(strike-40):'Waiting for Polymarket strike');
 }
 function refreshAll(){render();lockAndResolve()}
 $('refresh').addEventListener('click',async()=>{await initCandles();await refreshBook();await discoverMarkets();refreshAll()});
@@ -544,7 +544,7 @@ if ('serviceWorker' in navigator) {
  if(unique.length){ctx.strokeStyle='#20d69a';ctx.lineWidth=2;ctx.beginPath();unique.forEach((p,i)=>i?ctx.lineTo(x(p.t),y(p.p)):ctx.moveTo(x(p.t),y(p.p)));ctx.stroke();const last=unique.at(-1);ctx.fillStyle='#20d69a';ctx.beginPath();ctx.arc(x(last.t),y(last.p),2.5,0,Math.PI*2);ctx.fill()}
  if(Number.isFinite(price)){ctx.fillStyle='#dce9f8';ctx.font='bold 10px system-ui';ctx.textAlign='right';ctx.fillText('$'+fmt(price),right-2,top+10);ctx.textAlign='left'}
  ctx.fillStyle='#8da0b8';ctx.font='10px system-ui';ctx.fillText(priceChartRange+'m ago',left,bottom+17);ctx.textAlign='right';ctx.fillText('now',right,bottom+17);ctx.textAlign='left';
- const info=$('price-chart-reference');if(info)info.textContent='Coinbase live ticks · '+priceChartRange+'m · '+(Number.isFinite(strike)?'Strike '+'+' | +$40 target '+'+' | -$40 target '+'+(verified?' · verified':' · provisional*'):'Waiting for Polymarket strike');
+ const info=$('price-chart-reference');if(info)info.textContent='Coinbase live ticks · '+priceChartRange+'m · '+(Number.isFinite(strike)?'Strike '+money(strike)+' | +$40 '+money(strike+40)+' | -$40 '+money(strike-40):'Waiting for Polymarket strike');
 }
 function refreshAll(){render();lockAndResolve()}
 $('refresh').addEventListener('click',async()=>{await initCandles();await refreshBook();await discoverMarkets();refreshAll()});
@@ -590,7 +590,7 @@ if ('serviceWorker' in navigator) {
  if(unique.length){ctx.strokeStyle='#20d69a';ctx.lineWidth=2;ctx.beginPath();unique.forEach((p,i)=>i?ctx.lineTo(x(p.t),y(p.p)):ctx.moveTo(x(p.t),y(p.p)));ctx.stroke();const last=unique.at(-1);ctx.fillStyle='#20d69a';ctx.beginPath();ctx.arc(x(last.t),y(last.p),2.5,0,Math.PI*2);ctx.fill()}
  if(Number.isFinite(price)){ctx.fillStyle='#dce9f8';ctx.font='bold 10px system-ui';ctx.textAlign='right';ctx.fillText('$'+fmt(price),right-2,top+10);ctx.textAlign='left'}
  ctx.fillStyle='#8da0b8';ctx.font='10px system-ui';ctx.fillText(priceChartRange+'m ago',left,bottom+17);ctx.textAlign='right';ctx.fillText('now',right,bottom+17);ctx.textAlign='left';
- const info=$('price-chart-reference');if(info)info.textContent='Coinbase live ticks · '+priceChartRange+'m · '+(Number.isFinite(strike)?'Strike '+'+' | +$40 target '+'+' | -$40 target '+'+(verified?' · verified':' · provisional*'):'Waiting for Polymarket strike');
+ const info=$('price-chart-reference');if(info)info.textContent='Coinbase live ticks · '+priceChartRange+'m · '+(Number.isFinite(strike)?'Strike '+money(strike)+' | +$40 '+money(strike+40)+' | -$40 '+money(strike-40):'Waiting for Polymarket strike');
 }
 function refreshAll(){render();lockAndResolve()}
 $('refresh').addEventListener('click',async()=>{await initCandles();await refreshBook();await discoverMarkets();refreshAll()});
@@ -615,7 +615,7 @@ if ('serviceWorker' in navigator) {
  if(unique.length){ctx.strokeStyle='#20d69a';ctx.lineWidth=2;ctx.beginPath();unique.forEach((p,i)=>i?ctx.lineTo(x(p.t),y(p.p)):ctx.moveTo(x(p.t),y(p.p)));ctx.stroke();const last=unique.at(-1);ctx.fillStyle='#20d69a';ctx.beginPath();ctx.arc(x(last.t),y(last.p),2.5,0,Math.PI*2);ctx.fill()}
  if(Number.isFinite(price)){ctx.fillStyle='#dce9f8';ctx.font='bold 10px system-ui';ctx.textAlign='right';ctx.fillText('$'+fmt(price),right-2,top+10);ctx.textAlign='left'}
  ctx.fillStyle='#8da0b8';ctx.font='10px system-ui';ctx.fillText(priceChartRange+'m ago',left,bottom+17);ctx.textAlign='right';ctx.fillText('now',right,bottom+17);ctx.textAlign='left';
- const info=$('price-chart-reference');if(info)info.textContent='Coinbase live ticks · '+priceChartRange+'m · '+(Number.isFinite(strike)?'Strike '+'+' | +$40 target '+'+' | -$40 target '+'+(verified?' · verified':' · provisional*'):'Waiting for Polymarket strike');
+ const info=$('price-chart-reference');if(info)info.textContent='Coinbase live ticks · '+priceChartRange+'m · '+(Number.isFinite(strike)?'Strike '+money(strike)+' | +$40 '+money(strike+40)+' | -$40 '+money(strike-40):'Waiting for Polymarket strike');
 }
 function refreshAll(){render();lockAndResolve()}
 $('refresh').addEventListener('click',async()=>{await initCandles();await refreshBook();await discoverMarkets();refreshAll()});
@@ -640,7 +640,7 @@ if ('serviceWorker' in navigator) {
  if(unique.length){ctx.strokeStyle='#20d69a';ctx.lineWidth=2;ctx.beginPath();unique.forEach((p,i)=>i?ctx.lineTo(x(p.t),y(p.p)):ctx.moveTo(x(p.t),y(p.p)));ctx.stroke();const last=unique.at(-1);ctx.fillStyle='#20d69a';ctx.beginPath();ctx.arc(x(last.t),y(last.p),2.5,0,Math.PI*2);ctx.fill()}
  if(Number.isFinite(price)){ctx.fillStyle='#dce9f8';ctx.font='bold 10px system-ui';ctx.textAlign='right';ctx.fillText('$'+fmt(price),right-2,top+10);ctx.textAlign='left'}
  ctx.fillStyle='#8da0b8';ctx.font='10px system-ui';ctx.fillText(priceChartRange+'m ago',left,bottom+17);ctx.textAlign='right';ctx.fillText('now',right,bottom+17);ctx.textAlign='left';
- const info=$('price-chart-reference');if(info)info.textContent='Coinbase live ticks · '+priceChartRange+'m · '+(Number.isFinite(strike)?'Strike '+'+' | +$40 target '+'+' | -$40 target '+'+(verified?' · verified':' · provisional*'):'Waiting for Polymarket strike');
+ const info=$('price-chart-reference');if(info)info.textContent='Coinbase live ticks · '+priceChartRange+'m · '+(Number.isFinite(strike)?'Strike '+money(strike)+' | +$40 '+money(strike+40)+' | -$40 '+money(strike-40):'Waiting for Polymarket strike');
 }
 function refreshAll(){render();lockAndResolve()}
 $('refresh').addEventListener('click',async()=>{await initCandles();await refreshBook();await discoverMarkets();refreshAll()});
@@ -686,7 +686,7 @@ if ('serviceWorker' in navigator) {
  if(unique.length){ctx.strokeStyle='#20d69a';ctx.lineWidth=2;ctx.beginPath();unique.forEach((p,i)=>i?ctx.lineTo(x(p.t),y(p.p)):ctx.moveTo(x(p.t),y(p.p)));ctx.stroke();const last=unique.at(-1);ctx.fillStyle='#20d69a';ctx.beginPath();ctx.arc(x(last.t),y(last.p),2.5,0,Math.PI*2);ctx.fill()}
  if(Number.isFinite(price)){ctx.fillStyle='#dce9f8';ctx.font='bold 10px system-ui';ctx.textAlign='right';ctx.fillText('$'+fmt(price),right-2,top+10);ctx.textAlign='left'}
  ctx.fillStyle='#8da0b8';ctx.font='10px system-ui';ctx.fillText(priceChartRange+'m ago',left,bottom+17);ctx.textAlign='right';ctx.fillText('now',right,bottom+17);ctx.textAlign='left';
- const info=$('price-chart-reference');if(info)info.textContent='Coinbase live ticks · '+priceChartRange+'m · '+(Number.isFinite(strike)?'Strike '+'+' | +$40 target '+'+' | -$40 target '+'+(verified?' · verified':' · provisional*'):'Waiting for Polymarket strike');
+ const info=$('price-chart-reference');if(info)info.textContent='Coinbase live ticks · '+priceChartRange+'m · '+(Number.isFinite(strike)?'Strike '+money(strike)+' | +$40 '+money(strike+40)+' | -$40 '+money(strike-40):'Waiting for Polymarket strike');
 }
 function refreshAll(){render();lockAndResolve()}
 $('refresh').addEventListener('click',async()=>{await initCandles();await refreshBook();await discoverMarkets();refreshAll()});
@@ -711,7 +711,7 @@ if ('serviceWorker' in navigator) {
  if(unique.length){ctx.strokeStyle='#20d69a';ctx.lineWidth=2;ctx.beginPath();unique.forEach((p,i)=>i?ctx.lineTo(x(p.t),y(p.p)):ctx.moveTo(x(p.t),y(p.p)));ctx.stroke();const last=unique.at(-1);ctx.fillStyle='#20d69a';ctx.beginPath();ctx.arc(x(last.t),y(last.p),2.5,0,Math.PI*2);ctx.fill()}
  if(Number.isFinite(price)){ctx.fillStyle='#dce9f8';ctx.font='bold 10px system-ui';ctx.textAlign='right';ctx.fillText('$'+fmt(price),right-2,top+10);ctx.textAlign='left'}
  ctx.fillStyle='#8da0b8';ctx.font='10px system-ui';ctx.fillText(priceChartRange+'m ago',left,bottom+17);ctx.textAlign='right';ctx.fillText('now',right,bottom+17);ctx.textAlign='left';
- const info=$('price-chart-reference');if(info)info.textContent='Coinbase live ticks · '+priceChartRange+'m · '+(Number.isFinite(strike)?'Strike '+'+' | +$40 target '+'+' | -$40 target '+'+(verified?' · verified':' · provisional*'):'Waiting for Polymarket strike');
+ const info=$('price-chart-reference');if(info)info.textContent='Coinbase live ticks · '+priceChartRange+'m · '+(Number.isFinite(strike)?'Strike '+money(strike)+' | +$40 '+money(strike+40)+' | -$40 '+money(strike-40):'Waiting for Polymarket strike');
 }
 function refreshAll(){render();lockAndResolve()}
 $('refresh').addEventListener('click',async()=>{await initCandles();await refreshBook();await discoverMarkets();refreshAll()});
@@ -736,7 +736,7 @@ if ('serviceWorker' in navigator) {
  if(unique.length){ctx.strokeStyle='#20d69a';ctx.lineWidth=2;ctx.beginPath();unique.forEach((p,i)=>i?ctx.lineTo(x(p.t),y(p.p)):ctx.moveTo(x(p.t),y(p.p)));ctx.stroke();const last=unique.at(-1);ctx.fillStyle='#20d69a';ctx.beginPath();ctx.arc(x(last.t),y(last.p),2.5,0,Math.PI*2);ctx.fill()}
  if(Number.isFinite(price)){ctx.fillStyle='#dce9f8';ctx.font='bold 10px system-ui';ctx.textAlign='right';ctx.fillText('$'+fmt(price),right-2,top+10);ctx.textAlign='left'}
  ctx.fillStyle='#8da0b8';ctx.font='10px system-ui';ctx.fillText(priceChartRange+'m ago',left,bottom+17);ctx.textAlign='right';ctx.fillText('now',right,bottom+17);ctx.textAlign='left';
- const info=$('price-chart-reference');if(info)info.textContent='Coinbase live ticks · '+priceChartRange+'m · '+(Number.isFinite(strike)?'Strike '+'+' | +$40 target '+'+' | -$40 target '+'+(verified?' · verified':' · provisional*'):'Waiting for Polymarket strike');
+ const info=$('price-chart-reference');if(info)info.textContent='Coinbase live ticks · '+priceChartRange+'m · '+(Number.isFinite(strike)?'Strike '+money(strike)+' | +$40 '+money(strike+40)+' | -$40 '+money(strike-40):'Waiting for Polymarket strike');
 }
 function refreshAll(){render();lockAndResolve()}
 $('refresh').addEventListener('click',async()=>{await initCandles();await refreshBook();await discoverMarkets();refreshAll()});
@@ -782,7 +782,7 @@ if ('serviceWorker' in navigator) {
  if(unique.length){ctx.strokeStyle='#20d69a';ctx.lineWidth=2;ctx.beginPath();unique.forEach((p,i)=>i?ctx.lineTo(x(p.t),y(p.p)):ctx.moveTo(x(p.t),y(p.p)));ctx.stroke();const last=unique.at(-1);ctx.fillStyle='#20d69a';ctx.beginPath();ctx.arc(x(last.t),y(last.p),2.5,0,Math.PI*2);ctx.fill()}
  if(Number.isFinite(price)){ctx.fillStyle='#dce9f8';ctx.font='bold 10px system-ui';ctx.textAlign='right';ctx.fillText('$'+fmt(price),right-2,top+10);ctx.textAlign='left'}
  ctx.fillStyle='#8da0b8';ctx.font='10px system-ui';ctx.fillText(priceChartRange+'m ago',left,bottom+17);ctx.textAlign='right';ctx.fillText('now',right,bottom+17);ctx.textAlign='left';
- const info=$('price-chart-reference');if(info)info.textContent='Coinbase live ticks · '+priceChartRange+'m · '+(Number.isFinite(strike)?'Strike '+'+' | +$40 target '+'+' | -$40 target '+'+(verified?' · verified':' · provisional*'):'Waiting for Polymarket strike');
+ const info=$('price-chart-reference');if(info)info.textContent='Coinbase live ticks · '+priceChartRange+'m · '+(Number.isFinite(strike)?'Strike '+money(strike)+' | +$40 '+money(strike+40)+' | -$40 '+money(strike-40):'Waiting for Polymarket strike');
 }
 function refreshAll(){render();lockAndResolve()}
 $('refresh').addEventListener('click',async()=>{await initCandles();await refreshBook();await discoverMarkets();refreshAll()});
@@ -807,7 +807,7 @@ if ('serviceWorker' in navigator) {
  if(unique.length){ctx.strokeStyle='#20d69a';ctx.lineWidth=2;ctx.beginPath();unique.forEach((p,i)=>i?ctx.lineTo(x(p.t),y(p.p)):ctx.moveTo(x(p.t),y(p.p)));ctx.stroke();const last=unique.at(-1);ctx.fillStyle='#20d69a';ctx.beginPath();ctx.arc(x(last.t),y(last.p),2.5,0,Math.PI*2);ctx.fill()}
  if(Number.isFinite(price)){ctx.fillStyle='#dce9f8';ctx.font='bold 10px system-ui';ctx.textAlign='right';ctx.fillText('$'+fmt(price),right-2,top+10);ctx.textAlign='left'}
  ctx.fillStyle='#8da0b8';ctx.font='10px system-ui';ctx.fillText(priceChartRange+'m ago',left,bottom+17);ctx.textAlign='right';ctx.fillText('now',right,bottom+17);ctx.textAlign='left';
- const info=$('price-chart-reference');if(info)info.textContent='Coinbase live ticks · '+priceChartRange+'m · '+(Number.isFinite(strike)?'Strike '+'+' | +$40 target '+'+' | -$40 target '+'+(verified?' · verified':' · provisional*'):'Waiting for Polymarket strike');
+ const info=$('price-chart-reference');if(info)info.textContent='Coinbase live ticks · '+priceChartRange+'m · '+(Number.isFinite(strike)?'Strike '+money(strike)+' | +$40 '+money(strike+40)+' | -$40 '+money(strike-40):'Waiting for Polymarket strike');
 }
 function refreshAll(){render();lockAndResolve()}
 $('refresh').addEventListener('click',async()=>{await initCandles();await refreshBook();await discoverMarkets();refreshAll()});
@@ -832,7 +832,7 @@ if ('serviceWorker' in navigator) {
  if(unique.length){ctx.strokeStyle='#20d69a';ctx.lineWidth=2;ctx.beginPath();unique.forEach((p,i)=>i?ctx.lineTo(x(p.t),y(p.p)):ctx.moveTo(x(p.t),y(p.p)));ctx.stroke();const last=unique.at(-1);ctx.fillStyle='#20d69a';ctx.beginPath();ctx.arc(x(last.t),y(last.p),2.5,0,Math.PI*2);ctx.fill()}
  if(Number.isFinite(price)){ctx.fillStyle='#dce9f8';ctx.font='bold 10px system-ui';ctx.textAlign='right';ctx.fillText('$'+fmt(price),right-2,top+10);ctx.textAlign='left'}
  ctx.fillStyle='#8da0b8';ctx.font='10px system-ui';ctx.fillText(priceChartRange+'m ago',left,bottom+17);ctx.textAlign='right';ctx.fillText('now',right,bottom+17);ctx.textAlign='left';
- const info=$('price-chart-reference');if(info)info.textContent='Coinbase live ticks · '+priceChartRange+'m · '+(Number.isFinite(strike)?'Strike '+'+' | +$40 target '+'+' | -$40 target '+'+(verified?' · verified':' · provisional*'):'Waiting for Polymarket strike');
+ const info=$('price-chart-reference');if(info)info.textContent='Coinbase live ticks · '+priceChartRange+'m · '+(Number.isFinite(strike)?'Strike '+money(strike)+' | +$40 '+money(strike+40)+' | -$40 '+money(strike-40):'Waiting for Polymarket strike');
 }
 function refreshAll(){render();lockAndResolve()}
 $('refresh').addEventListener('click',async()=>{await initCandles();await refreshBook();await discoverMarkets();refreshAll()});

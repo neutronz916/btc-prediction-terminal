@@ -392,7 +392,7 @@ window.addEventListener('resize',()=>{drawChart();drawRsiChart()});
  await initCandles();await refreshBook();connect();connectCoinbase();refreshAll();await refreshPolymarketStrike();await discoverMarkets();
  setInterval(refreshAll,1000); // UI + prediction evaluation tick; data itself updates on the websocket
  setInterval(sampleLiveRsi,RSI_SAMPLE_MS); // live RSI chart sample every 500ms
- setInterval(refreshBook,5000);setInterval(refreshPolymarketStrike,5000);setInterval(refreshCoinbaseRest,4000);
+ setInterval(refreshBook,5000);setInterval(refreshPolymarketStrike,5000);setInterval(refreshPolymarketStrike,5000);setInterval(refreshCoinbaseRest,4000);
  setInterval(discoverMarkets,30000); // conservative public market discovery cadence
  setInterval(refreshMarketPrices,10000); // CLOB odds cadence, separate from UI redraw
 })();
@@ -574,7 +574,7 @@ $('refresh').addEventListener('click',async()=>{await initCandles();await refres
 document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));b.classList.add('active');document.querySelectorAll('.hcard').forEach(x=>x.classList.toggle('selected',x.dataset.card===b.dataset.h))}));
 window.addEventListener('resize',()=>{drawChart();drawRsiChart()});
 (async()=>{
- await initCandles();await refreshBook();connect();connectCoinbase();refreshAll();await discoverMarkets();
+ await initCandles();await refreshBook();connect();connectCoinbase();refreshAll();await refreshPolymarketStrike();await discoverMarkets();
  setInterval(refreshAll,1000); // UI + prediction evaluation tick; data itself updates on the websocket
  setInterval(sampleLiveRsi,RSI_SAMPLE_MS); // live RSI chart sample every 500ms
  setInterval(refreshBook,5000);

@@ -1,0 +1,37 @@
+(()=>{'use strict';
+const $=id=>document.getElementById(id),KEY='btcpt-first-touch-v1',STEP=40,ROUND=300;
+const money=n=>Number.isFinite(n)?'$'+n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}):'—';
+const time=t=>new Date(t).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+const date=t=>new Date(t).toLocaleString([],{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
+const parse=x=>{if(Array.isArray(x))return x;try{return JSON.parse(x||'[]')}catch{return[]}};
+let rounds=load(),active=null,lastFetch=0,lastResolve=0,busy=false;
+function load(){try{return JSON.parse(localStorage.getItem(KEY)||'[]')}catch{return[]}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(rounds.slice(-1000)))}catch{}}
+function status(s,c=''){const e=$('ft-status');if(e){e.textContent=s;e.className='pill '+c}}
+function slot(now=Date.now()){const n=Math.floor(now/1000);return n-n%ROUND}
+async function eventFor(start){const slug='btc-updown-5m-'+start,r=await fetch('https://gamma-api.polymarket.com/events?slug='+slug,{cache:'no-store'});if(!r.ok)throw Error('Gamma '+r.status);const a=await r.json();return a&&a[0]||null}
+function makeRound(start,spot,tick){return{key:String(start),slug:'btc-updown-5m-'+start,start:start*1000,end:(start+ROUND)*1000,base:spot,baseTick:tick,upTarget:spot+STEP,downTarget:spot-STEP,signal:null,touchPrice:null,touchTime:null,winner:null,correct:null,settled:false,late:Date.now()-start*1000>2500,createdAt:Date.now()}}
+async function attach(r){try{const ev=await eventFor(Math.floor(r.start/1000));if(!ev)return;const m=(ev.markets||[])[0]||{};r.pmEventId=ev.id||null;r.question=ev.title||m.question||null;r.conditionId=m.conditionId||m.condition_id||null;r.pmMarketId=m.id||null;r.pmDescription=ev.description||m.description||null;r.pmOutcomes=parse(m.outcomes);r.pmOutcomePrices=parse(m.outcomePrices);r.pmClosed=!!m.closed;r.pmSlug=ev.slug||r.slug;
+try{const q=new URLSearchParams({symbol:'BTC',variant:'fiveminute',eventStartTime:new Date(r.start).toISOString(),endDate:new Date(r.end).toISOString()});const p=await fetch('https://polymarket.com/api/crypto/crypto-price?'+q,{cache:'no-store'});if(p.ok){const d=await p.json();if(Number.isFinite(+d.openPrice))r.pmTarget=+d.openPrice}}catch{}save()}catch{}}
+function touch(r,p,t){if(r.signal||!Number.isFinite(p))return;const up=p>=r.upTarget,down=p<=r.downTarget;if(!up&&!down)return;r.signal=up?'UP':'DOWN';r.touchPrice=p;r.touchTime=t||Date.now();r.touchLagMs=r.touchTime-r.start;save()}
+async function resolve(r){if(r.settled||Date.now()<r.end+1500)return;try{const ev=await eventFor(Math.floor(r.start/1000));if(!ev)return;const m=(ev.markets||[])[0]||{},out=parse(m.outcomes),prices=parse(m.outcomePrices);let i=out.findIndex((x,j)=>+prices[j]>=.99);if(i<0)return;const w=String(out[i]||'').toUpperCase();if(!['UP','DOWN'].includes(w))return;r.winner=w;r.settled=true;r.correct=!!r.signal&&r.signal===w;r.resolvedAt=Date.now();r.pmClosed=!!m.closed;save()}catch{}}
+function render(){const now=Date.now(),feed=window.__btcTerminalSpot||{},spot=feed.price,tick=feed.tick,s=slot(now);
+if(!active||active.key!==String(s)){if(active&&!active.signal){active.status='NO TOUCH';save()}active=rounds.find(r=>r.key===String(s))||null;if(!active&&Number.isFinite(spot)){active=makeRound(s,spot,tick||now);rounds.unshift(active);rounds=rounds.slice(0,1000);save();attach(active)}}
+if(!active){status('WAITING FOR COINBASE','warn');return}
+if(Number.isFinite(spot)&&now>=active.start)touch(active,spot,tick||now);
+if(now>=active.end&&!active.signal){active.status='NO TOUCH';save()}
+if(now>=active.end&&!active.settled&&now-lastResolve>5000){lastResolve=now;resolve(active)}
+if((!active.question||now-lastFetch>5000)&&!busy){lastFetch=now;busy=true;attach(active).finally(()=>busy=false)}
+$('ft-base').textContent=money(active.base);$('ft-round').textContent=date(active.start)+' · '+Math.max(0,Math.ceil((active.end-now)/1000))+'s left'+(active.late?' · late baseline':'');
+$('ft-up-target').textContent=money(active.upTarget);$('ft-down-target').textContent=money(active.downTarget);
+$('ft-up-gap').textContent=Number.isFinite(spot)?money(Math.max(0,active.upTarget-spot))+' to go':'—';$('ft-down-gap').textContent=Number.isFinite(spot)?money(Math.max(0,spot-active.downTarget))+' to go':'—';
+$('ft-signal').textContent=active.signal||(now>=active.end?'NO TOUCH':'WATCHING');$('ft-signal').className='metric '+(active.signal==='UP'?'positive':active.signal==='DOWN'?'negative':'');
+$('ft-touch-time').textContent=active.touchTime?'Touched '+time(active.touchTime)+' at '+money(active.touchPrice):'Waiting for either $40 target';
+$('ft-winner').textContent=active.winner||'PENDING';$('ft-winner').className='metric '+(active.winner==='UP'?'positive':active.winner==='DOWN'?'negative':'');$('ft-market').textContent=active.question||active.slug;
+const done=rounds.filter(r=>r.settled&&r.signal),wins=done.filter(r=>r.correct).length,loss=done.length-wins;
+$('ft-resolved').textContent=done.length;$('ft-accuracy').textContent=done.length?(wins/done.length*100).toFixed(1)+'%':'—';$('ft-record').textContent=wins+' correct · '+loss+' incorrect';$('ft-count').textContent=rounds.length+' captured';
+status(active.settled?'ROUND RESOLVED':active.signal?'FIRST TOUCH '+active.signal:now>=active.end?'ROUND ENDED · NO TOUCH':'LIVE · COLLECTING',active.settled?'good':active.signal==='UP'?'good':active.signal==='DOWN'?'bad':'warn');
+$('ft-history').innerHTML=rounds.slice(0,12).map(r=>'<div class="logrow"><span class="small">'+date(r.start)+'</span><div><b class="'+(r.signal==='UP'?'positive':r.signal==='DOWN'?'negative':'neutral')+'">'+(r.signal||'NO TOUCH')+'</b> · '+money(r.base)+' → '+(r.touchPrice?money(r.touchPrice):'—')+'<div class="small">'+(r.question||r.slug)+(r.late?' · late baseline':'')+'</div></div><span>'+(r.settled?'<b class="'+(r.correct?'positive':'negative')+'">'+r.winner+' · '+(r.correct?'WIN':'LOSS')+'</b>':'<span class="pill">PENDING</span>')+'</span></div>').join('')||'<div class="small">No rounds captured yet.</div>';
+}
+setInterval(render,250);render();
+})();

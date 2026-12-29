@@ -104,7 +104,7 @@ function connectCoinbase(){
  try{
   coinbaseWs=new WebSocket('wss://ws-feed.exchange.coinbase.com');
   coinbaseWs.onopen=()=>{coinbaseWsUp=true;coinbaseRetry=1500;renderFeedStatus();coinbaseWs.send(JSON.stringify({type:'subscribe',product_ids:['BTC-USD'],channels:['ticker','heartbeat']}))};
-  coinbaseWs.onmessage=e=>{try{const d=JSON.parse(e.data);if(d.type==='ticker'&&d.product_id==='BTC-USD'&&Number.isFinite(+d.price)){coinbasePrice=+d.price;price=coinbasePrice;coinbaseTick=Date.now();window.__btcTerminalSpot={price:coinbasePrice,tick:coinbaseTick};if(typeof window.__btcTerminalOnPrice==='function')window.__btcTerminalOnPrice(coinbasePrice,coinbaseTick)}}catch(_){}};
+  coinbaseWs.onmessage=e=>{try{const d=JSON.parse(e.data);if(d.type==='ticker'&&d.product_id==='BTC-USD'&&Number.isFinite(+d.price)){coinbasePrice=+d.price;price=coinbasePrice;coinbaseTick=Date.now();window.__btcTerminalSpot={price:coinbasePrice,tick:coinbaseTick};if(typeof window.__btcTerminalOnPrice==='function')window.__btcTerminalOnPrice(coinbasePrice,coinbaseTick);if(typeof window.__btcTerminalOnChartPrice==='function')window.__btcTerminalOnChartPrice(coinbasePrice,coinbaseTick)}}catch(_){}};
   coinbaseWs.onclose=()=>{coinbaseWsUp=false;renderFeedStatus();setTimeout(connectCoinbase,coinbaseRetry);coinbaseRetry=Math.min(coinbaseRetry*1.8,20000)};
   coinbaseWs.onerror=()=>{coinbaseWsUp=false;renderFeedStatus();try{coinbaseWs.close()}catch(_){}};
  }catch(_){setTimeout(connectCoinbase,5000)}
@@ -3709,29 +3709,29 @@ function drawRsiChart(){
  else{badge.textContent='DIVERGENCE: NONE';badge.className='pill'}
  }else{ctx.fillStyle='#8da0b8';ctx.fillText('Waiting for live RSI samples…',left+8,top+18);$('rsi-divergence').textContent='DIVERGENCE: SCANNING'}
 }
-let priceChartRange=15;
+let priceChartRange=15,livePriceSamples=[],chartDrawQueued=false;
+function queuePriceChart(p,t){if(Number.isFinite(p)){const at=Number.isFinite(t)?t:Date.now(),last=livePriceSamples.at(-1);if(!last||at>last.t)livePriceSamples.push({t:at,p});while(livePriceSamples.length&&livePriceSamples[0].t<at-900000)livePriceSamples.shift();if(livePriceSamples.length>4000)livePriceSamples.splice(0,livePriceSamples.length-4000)}if(!chartDrawQueued){chartDrawQueued=true;requestAnimationFrame(()=>{chartDrawQueued=false;drawChart()})}}
+window.__btcTerminalOnChartPrice=queuePriceChart;
 function drawChart(){
  const c=$('chart');if(!c)return;const ctx=c.getContext('2d'),rect=c.getBoundingClientRect(),dpr=window.devicePixelRatio||1,w=Math.max(10,rect.width),h=Math.max(10,rect.height);
- if(c.width!==Math.floor(w*dpr)||c.height!==Math.floor(h*dpr)){c.width=Math.floor(w*dpr);c.height=Math.floor(h*dpr)}
- ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
- const arr=candles.slice(-priceChartRange),touch=window.__btcTerminalFirstTouch?window.__btcTerminalFirstTouch():null;
- const strike=touch&&touch.verified&&Number.isFinite(touch.base)?touch.base:null;
- const vals=arr.flatMap(a=>[a.l,a.h]);if(Number.isFinite(price))vals.push(price);
- if(Number.isFinite(strike))vals.push(strike-40,strike,strike+40);
- if(arr.length<2){ctx.fillStyle='#8da0b8';ctx.font='12px system-ui';ctx.fillText('Waiting for candle history…',12,24);return}
- let min=Math.min(...vals),max=Math.max(...vals),pad=Math.max((max-min)*.12,12);min-=pad;max+=pad;
- const left=62,right=w-8,top=12,bottom=h-27,pw=right-left,ph=bottom-top;
- const x=i=>left+i*pw/Math.max(1,arr.length-1),y=v=>bottom-(v-min)/(max-min)*ph;
+ if(c.width!==Math.floor(w*dpr)||c.height!==Math.floor(h*dpr)){c.width=Math.floor(w*dpr);c.height=Math.floor(h*dpr)}ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
+ const now=Date.now(),start=now-priceChartRange*60000,arr=candles.filter(a=>a.t>=start-60000&&a.t<=now+60000),ticks=livePriceSamples.filter(a=>a.t>=start&&a.t<=now),touch=window.__btcTerminalFirstTouch?window.__btcTerminalFirstTouch():null,strike=touch&&Number.isFinite(touch.base)?touch.base:null,verified=!!(touch&&touch.verified),points=[];
+ arr.forEach(a=>points.push({t:a.t+30000,p:a.c}));ticks.forEach(a=>points.push(a));points.sort((a,b)=>a.t-b.t);
+ const unique=[];for(const p of points){if(unique.length&&p.t===unique.at(-1).t)unique[unique.length-1]=p;else unique.push(p)}
+ const vals=unique.map(a=>a.p);arr.forEach(a=>vals.push(a.l,a.h));if(Number.isFinite(price))vals.push(price);if(Number.isFinite(strike))vals.push(strike-40,strike,strike+40);
+ if(vals.length<2){ctx.fillStyle='#8da0b8';ctx.font='12px system-ui';ctx.fillText('Waiting for live price history…',12,24);return}
+ let min=Math.min(...vals),max=Math.max(...vals),pad=Math.max((max-min)*.12,18);min-=pad;max+=pad;
+ const left=62,right=w-8,top=12,bottom=h-27,pw=right-left,ph=bottom-top,x=t=>left+Math.max(0,Math.min(1,(t-start)/(priceChartRange*60000)))*pw,y=v=>bottom-(v-min)/(max-min)*ph;
  ctx.font='10px system-ui';ctx.lineWidth=1;ctx.strokeStyle='#1e2c3e';ctx.fillStyle='#8da0b8';
- for(let i=0;i<5;i++){const v=max-(max-min)*i/4,yy=y(v);ctx.beginPath();ctx.moveTo(left,yy);ctx.lineTo(right,yy);ctx.stroke();ctx.fillText('$'+Math.round(v).toLocaleString('en-US'),3,yy+3)}
- const guide=(v,color,label)=>{if(!Number.isFinite(v)||v<min||v>max)return;const yy=y(v);ctx.save();ctx.setLineDash([5,4]);ctx.strokeStyle=color;ctx.lineWidth=1.25;ctx.beginPath();ctx.moveTo(left,yy);ctx.lineTo(right,yy);ctx.stroke();ctx.restore();ctx.fillStyle=color;ctx.font='bold 9px system-ui';ctx.textAlign='right';ctx.fillText(label,right-3,Math.max(top+9,yy-4));ctx.textAlign='left'};
- if(Number.isFinite(strike)){guide(strike+40,'#20d69a','+$40');guide(strike,'#f5bf55','STRIKE');guide(strike-40,'#ff647c','-$40')}
- const closes=arr.map(a=>a.c),e20s=[];for(let i=0;i<closes.length;i++)e20s.push(ema(closes.slice(0,i+1),Math.min(20,Math.max(2,Math.min(i+1,20)))));
- ctx.strokeStyle='#20d69a';ctx.lineWidth=1.8;ctx.beginPath();arr.forEach((a,i)=>i?ctx.lineTo(x(i),y(a.c)):ctx.moveTo(x(i),y(a.c)));ctx.stroke();
- ctx.strokeStyle='#65a9ff';ctx.lineWidth=1.3;ctx.beginPath();let started=false;for(let i=0;i<e20s.length;i++){if(e20s[i]===null)continue;started?ctx.lineTo(x(i),y(e20s[i])):ctx.moveTo(x(i),y(e20s[i]));started=true}ctx.stroke();
+ for(let i=0;i<5;i++){const v=max-(max-min)*i/4,yy=y(v);ctx.beginPath();ctx.moveTo(left,yy);ctx.lineTo(right,yy);ctx.stroke();ctx.fillText('$'+v.toLocaleString('en-US',{maximumFractionDigits:0}),3,yy+3)}
+ const guide=(v,color,label)=>{if(!Number.isFinite(v)||v<min||v>max)return;const yy=y(v);ctx.save();ctx.setLineDash([5,4]);ctx.strokeStyle=color;ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(left,yy);ctx.lineTo(right,yy);ctx.stroke();ctx.restore();ctx.fillStyle=color;ctx.font='bold 9px system-ui';ctx.textAlign='right';ctx.fillText(label,right-3,Math.max(top+9,yy-4));ctx.textAlign='left'};
+ if(Number.isFinite(strike)){guide(strike+40,'#20d69a','+$40');guide(strike,'#f5bf55',verified?'STRIKE':'STRIKE*');guide(strike-40,'#ff647c','-$40')}
+ if(unique.length){ctx.strokeStyle='#20d69a';ctx.lineWidth=2;ctx.beginPath();unique.forEach((p,i)=>i?ctx.lineTo(x(p.t),y(p.p)):ctx.moveTo(x(p.t),y(p.p)));ctx.stroke();const last=unique.at(-1);ctx.fillStyle='#20d69a';ctx.beginPath();ctx.arc(x(last.t),y(last.p),2.5,0,Math.PI*2);ctx.fill()}
+ const closes=arr.map(a=>a.c),ep=[];for(let i=0;i<closes.length;i++)ep.push({t:arr[i].t+30000,v:ema(closes.slice(0,i+1),Math.min(20,Math.max(2,Math.min(i+1,20))))});
+ if(ep.length>1){ctx.strokeStyle='#65a9ff';ctx.lineWidth=1.25;ctx.beginPath();ep.forEach((p,i)=>i?ctx.lineTo(x(p.t),y(p.v)):ctx.moveTo(x(p.t),y(p.v)));ctx.stroke()}
  if(Number.isFinite(price)){ctx.fillStyle='#dce9f8';ctx.font='bold 10px system-ui';ctx.textAlign='right';ctx.fillText('$'+fmt(price),right-2,top+10);ctx.textAlign='left'}
  ctx.fillStyle='#8da0b8';ctx.font='10px system-ui';ctx.fillText(priceChartRange+'m ago',left,bottom+17);ctx.textAlign='right';ctx.fillText('now',right,bottom+17);ctx.textAlign='left';
- const info=$('price-chart-reference');if(info)info.textContent='Coinbase BTC-USD · '+priceChartRange+'-minute view · '+(Number.isFinite(strike)?'Polymarket strike '+money(strike)+' · targets '+money(strike+40)+' / '+money(strike-40):'Waiting for verified Polymarket strike');
+ const info=$('price-chart-reference');if(info)info.textContent='Coinbase live ticks · '+priceChartRange+'-minute view · '+(Number.isFinite(strike)?'Strike '+money(strike)+' · +$40 '+money(strike+40)+' · -$40 '+money(strike-40)+(verified?' · VERIFIED':' · PROVISIONAL*'):'Waiting for Polymarket strike');
 }
 function refreshAll(){render();lockAndResolve()}
 $('refresh').addEventListener('click',async()=>{await initCandles();await refreshBook();await discoverMarkets();refreshAll()});

@@ -465,7 +465,370 @@ function drawChart(){
  ctx.font='10px system-ui';ctx.lineWidth=1;ctx.strokeStyle='#1e2c3e';ctx.fillStyle='#8da0b8';
  for(let i=0;i<5;i++){const v=max-(max-min)*i/4,yy=y(v);ctx.beginPath();ctx.moveTo(left,yy);ctx.lineTo(right,yy);ctx.stroke();ctx.fillText('$'+v.toLocaleString('en-US',{maximumFractionDigits:0}),3,yy+3)}
  const guide=(v,color,label)=>{const yy=y(v);ctx.save();ctx.setLineDash([5,4]);ctx.strokeStyle=color;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(left,yy);ctx.lineTo(right,yy);ctx.stroke();ctx.restore();ctx.fillStyle=color;ctx.font='bold 10px system-ui';ctx.textAlign='right';ctx.fillText(label,right-3,Math.max(top+10,yy-4));ctx.textAlign='left'};
- if(Number.isFinite(strike)){guide(strike+40,'#20d69a','+' (+$40)');guide(strike,'#f5bf55','+(verified?' STRIKE':' STRIKE*'));guide(strike-40,'#ff647c','+' (-$40)')}
+ if(Number.isFinite(strike)){guide(strike+40,'#20d69a','
+ if(unique.length){ctx.strokeStyle='#20d69a';ctx.lineWidth=2;ctx.beginPath();unique.forEach((p,i)=>i?ctx.lineTo(x(p.t),y(p.p)):ctx.moveTo(x(p.t),y(p.p)));ctx.stroke();const last=unique.at(-1);ctx.fillStyle='#20d69a';ctx.beginPath();ctx.arc(x(last.t),y(last.p),2.5,0,Math.PI*2);ctx.fill()}
+ if(Number.isFinite(price)){ctx.fillStyle='#dce9f8';ctx.font='bold 10px system-ui';ctx.textAlign='right';ctx.fillText('$'+fmt(price),right-2,top+10);ctx.textAlign='left'}
+ ctx.fillStyle='#8da0b8';ctx.font='10px system-ui';ctx.fillText(priceChartRange+'m ago',left,bottom+17);ctx.textAlign='right';ctx.fillText('now',right,bottom+17);ctx.textAlign='left';
+ const info=$('price-chart-reference');if(info)info.textContent='Coinbase live ticks · '+priceChartRange+'m · '+(Number.isFinite(strike)?'Strike 
+}
+function refreshAll(){render();lockAndResolve()}
+$('refresh').addEventListener('click',async()=>{await initCandles();await refreshBook();await discoverMarkets();refreshAll()});
+document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));b.classList.add('active');document.querySelectorAll('.hcard').forEach(x=>x.classList.toggle('selected',x.dataset.card===b.dataset.h))}));
+$('price-range-5').addEventListener('click',()=>{priceChartRange=5;drawChart()});$('price-range-15').addEventListener('click',()=>{priceChartRange=15;drawChart()});
+window.addEventListener('resize',()=>{drawChart();drawRsiChart()});
+(async()=>{
+ await initCandles();await refreshBook();connect();connectCoinbase();refreshCoinbaseRest();refreshAll();await refreshPolymarketStrike();await discoverMarkets();
+ setInterval(refreshAll,1000); // UI + prediction evaluation tick; data itself updates on the websocket
+ setInterval(sampleLiveRsi,RSI_SAMPLE_MS); // live RSI chart sample every 500ms
+ setInterval(refreshBook,5000);setInterval(refreshPolymarketStrike,5000);setInterval(refreshCoinbaseRest,4000);refreshBinanceRest();setInterval(refreshBinanceRest,5000);setInterval(renderFeedStatus,1000);
+ setInterval(discoverMarkets,30000); // conservative public market discovery cadence
+ setInterval(refreshMarketPrices,10000); // CLOB odds cadence, separate from UI redraw
+})();
+})();
+</script><script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+}
+</script>
+<script src="./first-touch.js?v=7"></script></body></html>+fmt(strike+40)+' (+$40)');guide(strike,'#f5bf55','
+ if(unique.length){ctx.strokeStyle='#20d69a';ctx.lineWidth=2;ctx.beginPath();unique.forEach((p,i)=>i?ctx.lineTo(x(p.t),y(p.p)):ctx.moveTo(x(p.t),y(p.p)));ctx.stroke();const last=unique.at(-1);ctx.fillStyle='#20d69a';ctx.beginPath();ctx.arc(x(last.t),y(last.p),2.5,0,Math.PI*2);ctx.fill()}
+ if(Number.isFinite(price)){ctx.fillStyle='#dce9f8';ctx.font='bold 10px system-ui';ctx.textAlign='right';ctx.fillText('$'+fmt(price),right-2,top+10);ctx.textAlign='left'}
+ ctx.fillStyle='#8da0b8';ctx.font='10px system-ui';ctx.fillText(priceChartRange+'m ago',left,bottom+17);ctx.textAlign='right';ctx.fillText('now',right,bottom+17);ctx.textAlign='left';
+ const info=$('price-chart-reference');if(info)info.textContent='Coinbase live ticks · '+priceChartRange+'m · '+(Number.isFinite(strike)?'Strike '+'+' | +$40 target '+'+' | -$40 target '+'+(verified?' · verified':' · provisional*'):'Waiting for Polymarket strike');
+}
+function refreshAll(){render();lockAndResolve()}
+$('refresh').addEventListener('click',async()=>{await initCandles();await refreshBook();await discoverMarkets();refreshAll()});
+document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));b.classList.add('active');document.querySelectorAll('.hcard').forEach(x=>x.classList.toggle('selected',x.dataset.card===b.dataset.h))}));
+$('price-range-5').addEventListener('click',()=>{priceChartRange=5;drawChart()});$('price-range-15').addEventListener('click',()=>{priceChartRange=15;drawChart()});
+window.addEventListener('resize',()=>{drawChart();drawRsiChart()});
+(async()=>{
+ await initCandles();await refreshBook();connect();connectCoinbase();refreshCoinbaseRest();refreshAll();await refreshPolymarketStrike();await discoverMarkets();
+ setInterval(refreshAll,1000); // UI + prediction evaluation tick; data itself updates on the websocket
+ setInterval(sampleLiveRsi,RSI_SAMPLE_MS); // live RSI chart sample every 500ms
+ setInterval(refreshBook,5000);setInterval(refreshPolymarketStrike,5000);setInterval(refreshCoinbaseRest,4000);refreshBinanceRest();setInterval(refreshBinanceRest,5000);setInterval(renderFeedStatus,1000);
+ setInterval(discoverMarkets,30000); // conservative public market discovery cadence
+ setInterval(refreshMarketPrices,10000); // CLOB odds cadence, separate from UI redraw
+})();
+})();
+</script><script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+}
+</script>
+<script src="./first-touch.js?v=7"></script></body></html>+fmt(strike)+(verified?' STRIKE':' STRIKE*'));guide(strike-40,'#ff647c','
+ if(unique.length){ctx.strokeStyle='#20d69a';ctx.lineWidth=2;ctx.beginPath();unique.forEach((p,i)=>i?ctx.lineTo(x(p.t),y(p.p)):ctx.moveTo(x(p.t),y(p.p)));ctx.stroke();const last=unique.at(-1);ctx.fillStyle='#20d69a';ctx.beginPath();ctx.arc(x(last.t),y(last.p),2.5,0,Math.PI*2);ctx.fill()}
+ if(Number.isFinite(price)){ctx.fillStyle='#dce9f8';ctx.font='bold 10px system-ui';ctx.textAlign='right';ctx.fillText('$'+fmt(price),right-2,top+10);ctx.textAlign='left'}
+ ctx.fillStyle='#8da0b8';ctx.font='10px system-ui';ctx.fillText(priceChartRange+'m ago',left,bottom+17);ctx.textAlign='right';ctx.fillText('now',right,bottom+17);ctx.textAlign='left';
+ const info=$('price-chart-reference');if(info)info.textContent='Coinbase live ticks · '+priceChartRange+'m · '+(Number.isFinite(strike)?'Strike '+'+' | +$40 target '+'+' | -$40 target '+'+(verified?' · verified':' · provisional*'):'Waiting for Polymarket strike');
+}
+function refreshAll(){render();lockAndResolve()}
+$('refresh').addEventListener('click',async()=>{await initCandles();await refreshBook();await discoverMarkets();refreshAll()});
+document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));b.classList.add('active');document.querySelectorAll('.hcard').forEach(x=>x.classList.toggle('selected',x.dataset.card===b.dataset.h))}));
+$('price-range-5').addEventListener('click',()=>{priceChartRange=5;drawChart()});$('price-range-15').addEventListener('click',()=>{priceChartRange=15;drawChart()});
+window.addEventListener('resize',()=>{drawChart();drawRsiChart()});
+(async()=>{
+ await initCandles();await refreshBook();connect();connectCoinbase();refreshCoinbaseRest();refreshAll();await refreshPolymarketStrike();await discoverMarkets();
+ setInterval(refreshAll,1000); // UI + prediction evaluation tick; data itself updates on the websocket
+ setInterval(sampleLiveRsi,RSI_SAMPLE_MS); // live RSI chart sample every 500ms
+ setInterval(refreshBook,5000);setInterval(refreshPolymarketStrike,5000);setInterval(refreshCoinbaseRest,4000);refreshBinanceRest();setInterval(refreshBinanceRest,5000);setInterval(renderFeedStatus,1000);
+ setInterval(discoverMarkets,30000); // conservative public market discovery cadence
+ setInterval(refreshMarketPrices,10000); // CLOB odds cadence, separate from UI redraw
+})();
+})();
+</script><script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+}
+</script>
+<script src="./first-touch.js?v=7"></script></body></html>+fmt(strike-40)+' (-$40)')}
+ if(unique.length){ctx.strokeStyle='#20d69a';ctx.lineWidth=2;ctx.beginPath();unique.forEach((p,i)=>i?ctx.lineTo(x(p.t),y(p.p)):ctx.moveTo(x(p.t),y(p.p)));ctx.stroke();const last=unique.at(-1);ctx.fillStyle='#20d69a';ctx.beginPath();ctx.arc(x(last.t),y(last.p),2.5,0,Math.PI*2);ctx.fill()}
+ if(Number.isFinite(price)){ctx.fillStyle='#dce9f8';ctx.font='bold 10px system-ui';ctx.textAlign='right';ctx.fillText('$'+fmt(price),right-2,top+10);ctx.textAlign='left'}
+ ctx.fillStyle='#8da0b8';ctx.font='10px system-ui';ctx.fillText(priceChartRange+'m ago',left,bottom+17);ctx.textAlign='right';ctx.fillText('now',right,bottom+17);ctx.textAlign='left';
+ const info=$('price-chart-reference');if(info)info.textContent='Coinbase live ticks · '+priceChartRange+'m · '+(Number.isFinite(strike)?'Strike '+'+' | +$40 target '+'+' | -$40 target '+'+(verified?' · verified':' · provisional*'):'Waiting for Polymarket strike');
+}
+function refreshAll(){render();lockAndResolve()}
+$('refresh').addEventListener('click',async()=>{await initCandles();await refreshBook();await discoverMarkets();refreshAll()});
+document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));b.classList.add('active');document.querySelectorAll('.hcard').forEach(x=>x.classList.toggle('selected',x.dataset.card===b.dataset.h))}));
+$('price-range-5').addEventListener('click',()=>{priceChartRange=5;drawChart()});$('price-range-15').addEventListener('click',()=>{priceChartRange=15;drawChart()});
+window.addEventListener('resize',()=>{drawChart();drawRsiChart()});
+(async()=>{
+ await initCandles();await refreshBook();connect();connectCoinbase();refreshCoinbaseRest();refreshAll();await refreshPolymarketStrike();await discoverMarkets();
+ setInterval(refreshAll,1000); // UI + prediction evaluation tick; data itself updates on the websocket
+ setInterval(sampleLiveRsi,RSI_SAMPLE_MS); // live RSI chart sample every 500ms
+ setInterval(refreshBook,5000);setInterval(refreshPolymarketStrike,5000);setInterval(refreshCoinbaseRest,4000);refreshBinanceRest();setInterval(refreshBinanceRest,5000);setInterval(renderFeedStatus,1000);
+ setInterval(discoverMarkets,30000); // conservative public market discovery cadence
+ setInterval(refreshMarketPrices,10000); // CLOB odds cadence, separate from UI redraw
+})();
+})();
+</script><script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+}
+</script>
+<script src="./first-touch.js?v=7"></script></body></html>+fmt(strike)+' | +$40 target 
+}
+function refreshAll(){render();lockAndResolve()}
+$('refresh').addEventListener('click',async()=>{await initCandles();await refreshBook();await discoverMarkets();refreshAll()});
+document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));b.classList.add('active');document.querySelectorAll('.hcard').forEach(x=>x.classList.toggle('selected',x.dataset.card===b.dataset.h))}));
+$('price-range-5').addEventListener('click',()=>{priceChartRange=5;drawChart()});$('price-range-15').addEventListener('click',()=>{priceChartRange=15;drawChart()});
+window.addEventListener('resize',()=>{drawChart();drawRsiChart()});
+(async()=>{
+ await initCandles();await refreshBook();connect();connectCoinbase();refreshCoinbaseRest();refreshAll();await refreshPolymarketStrike();await discoverMarkets();
+ setInterval(refreshAll,1000); // UI + prediction evaluation tick; data itself updates on the websocket
+ setInterval(sampleLiveRsi,RSI_SAMPLE_MS); // live RSI chart sample every 500ms
+ setInterval(refreshBook,5000);setInterval(refreshPolymarketStrike,5000);setInterval(refreshCoinbaseRest,4000);refreshBinanceRest();setInterval(refreshBinanceRest,5000);setInterval(renderFeedStatus,1000);
+ setInterval(discoverMarkets,30000); // conservative public market discovery cadence
+ setInterval(refreshMarketPrices,10000); // CLOB odds cadence, separate from UI redraw
+})();
+})();
+</script><script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+}
+</script>
+<script src="./first-touch.js?v=7"></script></body></html>+fmt(strike+40)+' (+$40)');guide(strike,'#f5bf55','
+ if(unique.length){ctx.strokeStyle='#20d69a';ctx.lineWidth=2;ctx.beginPath();unique.forEach((p,i)=>i?ctx.lineTo(x(p.t),y(p.p)):ctx.moveTo(x(p.t),y(p.p)));ctx.stroke();const last=unique.at(-1);ctx.fillStyle='#20d69a';ctx.beginPath();ctx.arc(x(last.t),y(last.p),2.5,0,Math.PI*2);ctx.fill()}
+ if(Number.isFinite(price)){ctx.fillStyle='#dce9f8';ctx.font='bold 10px system-ui';ctx.textAlign='right';ctx.fillText('$'+fmt(price),right-2,top+10);ctx.textAlign='left'}
+ ctx.fillStyle='#8da0b8';ctx.font='10px system-ui';ctx.fillText(priceChartRange+'m ago',left,bottom+17);ctx.textAlign='right';ctx.fillText('now',right,bottom+17);ctx.textAlign='left';
+ const info=$('price-chart-reference');if(info)info.textContent='Coinbase live ticks · '+priceChartRange+'m · '+(Number.isFinite(strike)?'Strike '+'+' | +$40 target '+'+' | -$40 target '+'+(verified?' · verified':' · provisional*'):'Waiting for Polymarket strike');
+}
+function refreshAll(){render();lockAndResolve()}
+$('refresh').addEventListener('click',async()=>{await initCandles();await refreshBook();await discoverMarkets();refreshAll()});
+document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));b.classList.add('active');document.querySelectorAll('.hcard').forEach(x=>x.classList.toggle('selected',x.dataset.card===b.dataset.h))}));
+$('price-range-5').addEventListener('click',()=>{priceChartRange=5;drawChart()});$('price-range-15').addEventListener('click',()=>{priceChartRange=15;drawChart()});
+window.addEventListener('resize',()=>{drawChart();drawRsiChart()});
+(async()=>{
+ await initCandles();await refreshBook();connect();connectCoinbase();refreshCoinbaseRest();refreshAll();await refreshPolymarketStrike();await discoverMarkets();
+ setInterval(refreshAll,1000); // UI + prediction evaluation tick; data itself updates on the websocket
+ setInterval(sampleLiveRsi,RSI_SAMPLE_MS); // live RSI chart sample every 500ms
+ setInterval(refreshBook,5000);setInterval(refreshPolymarketStrike,5000);setInterval(refreshCoinbaseRest,4000);refreshBinanceRest();setInterval(refreshBinanceRest,5000);setInterval(renderFeedStatus,1000);
+ setInterval(discoverMarkets,30000); // conservative public market discovery cadence
+ setInterval(refreshMarketPrices,10000); // CLOB odds cadence, separate from UI redraw
+})();
+})();
+</script><script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+}
+</script>
+<script src="./first-touch.js?v=7"></script></body></html>+fmt(strike)+(verified?' STRIKE':' STRIKE*'));guide(strike-40,'#ff647c','
+ if(unique.length){ctx.strokeStyle='#20d69a';ctx.lineWidth=2;ctx.beginPath();unique.forEach((p,i)=>i?ctx.lineTo(x(p.t),y(p.p)):ctx.moveTo(x(p.t),y(p.p)));ctx.stroke();const last=unique.at(-1);ctx.fillStyle='#20d69a';ctx.beginPath();ctx.arc(x(last.t),y(last.p),2.5,0,Math.PI*2);ctx.fill()}
+ if(Number.isFinite(price)){ctx.fillStyle='#dce9f8';ctx.font='bold 10px system-ui';ctx.textAlign='right';ctx.fillText('$'+fmt(price),right-2,top+10);ctx.textAlign='left'}
+ ctx.fillStyle='#8da0b8';ctx.font='10px system-ui';ctx.fillText(priceChartRange+'m ago',left,bottom+17);ctx.textAlign='right';ctx.fillText('now',right,bottom+17);ctx.textAlign='left';
+ const info=$('price-chart-reference');if(info)info.textContent='Coinbase live ticks · '+priceChartRange+'m · '+(Number.isFinite(strike)?'Strike '+'+' | +$40 target '+'+' | -$40 target '+'+(verified?' · verified':' · provisional*'):'Waiting for Polymarket strike');
+}
+function refreshAll(){render();lockAndResolve()}
+$('refresh').addEventListener('click',async()=>{await initCandles();await refreshBook();await discoverMarkets();refreshAll()});
+document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));b.classList.add('active');document.querySelectorAll('.hcard').forEach(x=>x.classList.toggle('selected',x.dataset.card===b.dataset.h))}));
+$('price-range-5').addEventListener('click',()=>{priceChartRange=5;drawChart()});$('price-range-15').addEventListener('click',()=>{priceChartRange=15;drawChart()});
+window.addEventListener('resize',()=>{drawChart();drawRsiChart()});
+(async()=>{
+ await initCandles();await refreshBook();connect();connectCoinbase();refreshCoinbaseRest();refreshAll();await refreshPolymarketStrike();await discoverMarkets();
+ setInterval(refreshAll,1000); // UI + prediction evaluation tick; data itself updates on the websocket
+ setInterval(sampleLiveRsi,RSI_SAMPLE_MS); // live RSI chart sample every 500ms
+ setInterval(refreshBook,5000);setInterval(refreshPolymarketStrike,5000);setInterval(refreshCoinbaseRest,4000);refreshBinanceRest();setInterval(refreshBinanceRest,5000);setInterval(renderFeedStatus,1000);
+ setInterval(discoverMarkets,30000); // conservative public market discovery cadence
+ setInterval(refreshMarketPrices,10000); // CLOB odds cadence, separate from UI redraw
+})();
+})();
+</script><script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+}
+</script>
+<script src="./first-touch.js?v=7"></script></body></html>+fmt(strike-40)+' (-$40)')}
+ if(unique.length){ctx.strokeStyle='#20d69a';ctx.lineWidth=2;ctx.beginPath();unique.forEach((p,i)=>i?ctx.lineTo(x(p.t),y(p.p)):ctx.moveTo(x(p.t),y(p.p)));ctx.stroke();const last=unique.at(-1);ctx.fillStyle='#20d69a';ctx.beginPath();ctx.arc(x(last.t),y(last.p),2.5,0,Math.PI*2);ctx.fill()}
+ if(Number.isFinite(price)){ctx.fillStyle='#dce9f8';ctx.font='bold 10px system-ui';ctx.textAlign='right';ctx.fillText('$'+fmt(price),right-2,top+10);ctx.textAlign='left'}
+ ctx.fillStyle='#8da0b8';ctx.font='10px system-ui';ctx.fillText(priceChartRange+'m ago',left,bottom+17);ctx.textAlign='right';ctx.fillText('now',right,bottom+17);ctx.textAlign='left';
+ const info=$('price-chart-reference');if(info)info.textContent='Coinbase live ticks · '+priceChartRange+'m · '+(Number.isFinite(strike)?'Strike '+'+' | +$40 target '+'+' | -$40 target '+'+(verified?' · verified':' · provisional*'):'Waiting for Polymarket strike');
+}
+function refreshAll(){render();lockAndResolve()}
+$('refresh').addEventListener('click',async()=>{await initCandles();await refreshBook();await discoverMarkets();refreshAll()});
+document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));b.classList.add('active');document.querySelectorAll('.hcard').forEach(x=>x.classList.toggle('selected',x.dataset.card===b.dataset.h))}));
+$('price-range-5').addEventListener('click',()=>{priceChartRange=5;drawChart()});$('price-range-15').addEventListener('click',()=>{priceChartRange=15;drawChart()});
+window.addEventListener('resize',()=>{drawChart();drawRsiChart()});
+(async()=>{
+ await initCandles();await refreshBook();connect();connectCoinbase();refreshCoinbaseRest();refreshAll();await refreshPolymarketStrike();await discoverMarkets();
+ setInterval(refreshAll,1000); // UI + prediction evaluation tick; data itself updates on the websocket
+ setInterval(sampleLiveRsi,RSI_SAMPLE_MS); // live RSI chart sample every 500ms
+ setInterval(refreshBook,5000);setInterval(refreshPolymarketStrike,5000);setInterval(refreshCoinbaseRest,4000);refreshBinanceRest();setInterval(refreshBinanceRest,5000);setInterval(renderFeedStatus,1000);
+ setInterval(discoverMarkets,30000); // conservative public market discovery cadence
+ setInterval(refreshMarketPrices,10000); // CLOB odds cadence, separate from UI redraw
+})();
+})();
+</script><script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+}
+</script>
+<script src="./first-touch.js?v=7"></script></body></html>+fmt(strike+40)+' | -$40 target 
+}
+function refreshAll(){render();lockAndResolve()}
+$('refresh').addEventListener('click',async()=>{await initCandles();await refreshBook();await discoverMarkets();refreshAll()});
+document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));b.classList.add('active');document.querySelectorAll('.hcard').forEach(x=>x.classList.toggle('selected',x.dataset.card===b.dataset.h))}));
+$('price-range-5').addEventListener('click',()=>{priceChartRange=5;drawChart()});$('price-range-15').addEventListener('click',()=>{priceChartRange=15;drawChart()});
+window.addEventListener('resize',()=>{drawChart();drawRsiChart()});
+(async()=>{
+ await initCandles();await refreshBook();connect();connectCoinbase();refreshCoinbaseRest();refreshAll();await refreshPolymarketStrike();await discoverMarkets();
+ setInterval(refreshAll,1000); // UI + prediction evaluation tick; data itself updates on the websocket
+ setInterval(sampleLiveRsi,RSI_SAMPLE_MS); // live RSI chart sample every 500ms
+ setInterval(refreshBook,5000);setInterval(refreshPolymarketStrike,5000);setInterval(refreshCoinbaseRest,4000);refreshBinanceRest();setInterval(refreshBinanceRest,5000);setInterval(renderFeedStatus,1000);
+ setInterval(discoverMarkets,30000); // conservative public market discovery cadence
+ setInterval(refreshMarketPrices,10000); // CLOB odds cadence, separate from UI redraw
+})();
+})();
+</script><script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+}
+</script>
+<script src="./first-touch.js?v=7"></script></body></html>+fmt(strike+40)+' (+$40)');guide(strike,'#f5bf55','
+ if(unique.length){ctx.strokeStyle='#20d69a';ctx.lineWidth=2;ctx.beginPath();unique.forEach((p,i)=>i?ctx.lineTo(x(p.t),y(p.p)):ctx.moveTo(x(p.t),y(p.p)));ctx.stroke();const last=unique.at(-1);ctx.fillStyle='#20d69a';ctx.beginPath();ctx.arc(x(last.t),y(last.p),2.5,0,Math.PI*2);ctx.fill()}
+ if(Number.isFinite(price)){ctx.fillStyle='#dce9f8';ctx.font='bold 10px system-ui';ctx.textAlign='right';ctx.fillText('$'+fmt(price),right-2,top+10);ctx.textAlign='left'}
+ ctx.fillStyle='#8da0b8';ctx.font='10px system-ui';ctx.fillText(priceChartRange+'m ago',left,bottom+17);ctx.textAlign='right';ctx.fillText('now',right,bottom+17);ctx.textAlign='left';
+ const info=$('price-chart-reference');if(info)info.textContent='Coinbase live ticks · '+priceChartRange+'m · '+(Number.isFinite(strike)?'Strike '+'+' | +$40 target '+'+' | -$40 target '+'+(verified?' · verified':' · provisional*'):'Waiting for Polymarket strike');
+}
+function refreshAll(){render();lockAndResolve()}
+$('refresh').addEventListener('click',async()=>{await initCandles();await refreshBook();await discoverMarkets();refreshAll()});
+document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));b.classList.add('active');document.querySelectorAll('.hcard').forEach(x=>x.classList.toggle('selected',x.dataset.card===b.dataset.h))}));
+$('price-range-5').addEventListener('click',()=>{priceChartRange=5;drawChart()});$('price-range-15').addEventListener('click',()=>{priceChartRange=15;drawChart()});
+window.addEventListener('resize',()=>{drawChart();drawRsiChart()});
+(async()=>{
+ await initCandles();await refreshBook();connect();connectCoinbase();refreshCoinbaseRest();refreshAll();await refreshPolymarketStrike();await discoverMarkets();
+ setInterval(refreshAll,1000); // UI + prediction evaluation tick; data itself updates on the websocket
+ setInterval(sampleLiveRsi,RSI_SAMPLE_MS); // live RSI chart sample every 500ms
+ setInterval(refreshBook,5000);setInterval(refreshPolymarketStrike,5000);setInterval(refreshCoinbaseRest,4000);refreshBinanceRest();setInterval(refreshBinanceRest,5000);setInterval(renderFeedStatus,1000);
+ setInterval(discoverMarkets,30000); // conservative public market discovery cadence
+ setInterval(refreshMarketPrices,10000); // CLOB odds cadence, separate from UI redraw
+})();
+})();
+</script><script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+}
+</script>
+<script src="./first-touch.js?v=7"></script></body></html>+fmt(strike)+(verified?' STRIKE':' STRIKE*'));guide(strike-40,'#ff647c','
+ if(unique.length){ctx.strokeStyle='#20d69a';ctx.lineWidth=2;ctx.beginPath();unique.forEach((p,i)=>i?ctx.lineTo(x(p.t),y(p.p)):ctx.moveTo(x(p.t),y(p.p)));ctx.stroke();const last=unique.at(-1);ctx.fillStyle='#20d69a';ctx.beginPath();ctx.arc(x(last.t),y(last.p),2.5,0,Math.PI*2);ctx.fill()}
+ if(Number.isFinite(price)){ctx.fillStyle='#dce9f8';ctx.font='bold 10px system-ui';ctx.textAlign='right';ctx.fillText('$'+fmt(price),right-2,top+10);ctx.textAlign='left'}
+ ctx.fillStyle='#8da0b8';ctx.font='10px system-ui';ctx.fillText(priceChartRange+'m ago',left,bottom+17);ctx.textAlign='right';ctx.fillText('now',right,bottom+17);ctx.textAlign='left';
+ const info=$('price-chart-reference');if(info)info.textContent='Coinbase live ticks · '+priceChartRange+'m · '+(Number.isFinite(strike)?'Strike '+'+' | +$40 target '+'+' | -$40 target '+'+(verified?' · verified':' · provisional*'):'Waiting for Polymarket strike');
+}
+function refreshAll(){render();lockAndResolve()}
+$('refresh').addEventListener('click',async()=>{await initCandles();await refreshBook();await discoverMarkets();refreshAll()});
+document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));b.classList.add('active');document.querySelectorAll('.hcard').forEach(x=>x.classList.toggle('selected',x.dataset.card===b.dataset.h))}));
+$('price-range-5').addEventListener('click',()=>{priceChartRange=5;drawChart()});$('price-range-15').addEventListener('click',()=>{priceChartRange=15;drawChart()});
+window.addEventListener('resize',()=>{drawChart();drawRsiChart()});
+(async()=>{
+ await initCandles();await refreshBook();connect();connectCoinbase();refreshCoinbaseRest();refreshAll();await refreshPolymarketStrike();await discoverMarkets();
+ setInterval(refreshAll,1000); // UI + prediction evaluation tick; data itself updates on the websocket
+ setInterval(sampleLiveRsi,RSI_SAMPLE_MS); // live RSI chart sample every 500ms
+ setInterval(refreshBook,5000);setInterval(refreshPolymarketStrike,5000);setInterval(refreshCoinbaseRest,4000);refreshBinanceRest();setInterval(refreshBinanceRest,5000);setInterval(renderFeedStatus,1000);
+ setInterval(discoverMarkets,30000); // conservative public market discovery cadence
+ setInterval(refreshMarketPrices,10000); // CLOB odds cadence, separate from UI redraw
+})();
+})();
+</script><script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+}
+</script>
+<script src="./first-touch.js?v=7"></script></body></html>+fmt(strike-40)+' (-$40)')}
+ if(unique.length){ctx.strokeStyle='#20d69a';ctx.lineWidth=2;ctx.beginPath();unique.forEach((p,i)=>i?ctx.lineTo(x(p.t),y(p.p)):ctx.moveTo(x(p.t),y(p.p)));ctx.stroke();const last=unique.at(-1);ctx.fillStyle='#20d69a';ctx.beginPath();ctx.arc(x(last.t),y(last.p),2.5,0,Math.PI*2);ctx.fill()}
+ if(Number.isFinite(price)){ctx.fillStyle='#dce9f8';ctx.font='bold 10px system-ui';ctx.textAlign='right';ctx.fillText('$'+fmt(price),right-2,top+10);ctx.textAlign='left'}
+ ctx.fillStyle='#8da0b8';ctx.font='10px system-ui';ctx.fillText(priceChartRange+'m ago',left,bottom+17);ctx.textAlign='right';ctx.fillText('now',right,bottom+17);ctx.textAlign='left';
+ const info=$('price-chart-reference');if(info)info.textContent='Coinbase live ticks · '+priceChartRange+'m · '+(Number.isFinite(strike)?'Strike '+'+' | +$40 target '+'+' | -$40 target '+'+(verified?' · verified':' · provisional*'):'Waiting for Polymarket strike');
+}
+function refreshAll(){render();lockAndResolve()}
+$('refresh').addEventListener('click',async()=>{await initCandles();await refreshBook();await discoverMarkets();refreshAll()});
+document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));b.classList.add('active');document.querySelectorAll('.hcard').forEach(x=>x.classList.toggle('selected',x.dataset.card===b.dataset.h))}));
+$('price-range-5').addEventListener('click',()=>{priceChartRange=5;drawChart()});$('price-range-15').addEventListener('click',()=>{priceChartRange=15;drawChart()});
+window.addEventListener('resize',()=>{drawChart();drawRsiChart()});
+(async()=>{
+ await initCandles();await refreshBook();connect();connectCoinbase();refreshCoinbaseRest();refreshAll();await refreshPolymarketStrike();await discoverMarkets();
+ setInterval(refreshAll,1000); // UI + prediction evaluation tick; data itself updates on the websocket
+ setInterval(sampleLiveRsi,RSI_SAMPLE_MS); // live RSI chart sample every 500ms
+ setInterval(refreshBook,5000);setInterval(refreshPolymarketStrike,5000);setInterval(refreshCoinbaseRest,4000);refreshBinanceRest();setInterval(refreshBinanceRest,5000);setInterval(renderFeedStatus,1000);
+ setInterval(discoverMarkets,30000); // conservative public market discovery cadence
+ setInterval(refreshMarketPrices,10000); // CLOB odds cadence, separate from UI redraw
+})();
+})();
+</script><script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+}
+</script>
+<script src="./first-touch.js?v=7"></script></body></html>+fmt(strike-40)+(verified?' · verified':' · provisional*'):'Waiting for Polymarket strike');
+}
+function refreshAll(){render();lockAndResolve()}
+$('refresh').addEventListener('click',async()=>{await initCandles();await refreshBook();await discoverMarkets();refreshAll()});
+document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));b.classList.add('active');document.querySelectorAll('.hcard').forEach(x=>x.classList.toggle('selected',x.dataset.card===b.dataset.h))}));
+$('price-range-5').addEventListener('click',()=>{priceChartRange=5;drawChart()});$('price-range-15').addEventListener('click',()=>{priceChartRange=15;drawChart()});
+window.addEventListener('resize',()=>{drawChart();drawRsiChart()});
+(async()=>{
+ await initCandles();await refreshBook();connect();connectCoinbase();refreshCoinbaseRest();refreshAll();await refreshPolymarketStrike();await discoverMarkets();
+ setInterval(refreshAll,1000); // UI + prediction evaluation tick; data itself updates on the websocket
+ setInterval(sampleLiveRsi,RSI_SAMPLE_MS); // live RSI chart sample every 500ms
+ setInterval(refreshBook,5000);setInterval(refreshPolymarketStrike,5000);setInterval(refreshCoinbaseRest,4000);refreshBinanceRest();setInterval(refreshBinanceRest,5000);setInterval(renderFeedStatus,1000);
+ setInterval(discoverMarkets,30000); // conservative public market discovery cadence
+ setInterval(refreshMarketPrices,10000); // CLOB odds cadence, separate from UI redraw
+})();
+})();
+</script><script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+}
+</script>
+<script src="./first-touch.js?v=7"></script></body></html>+fmt(strike+40)+' (+$40)');guide(strike,'#f5bf55','
+ if(unique.length){ctx.strokeStyle='#20d69a';ctx.lineWidth=2;ctx.beginPath();unique.forEach((p,i)=>i?ctx.lineTo(x(p.t),y(p.p)):ctx.moveTo(x(p.t),y(p.p)));ctx.stroke();const last=unique.at(-1);ctx.fillStyle='#20d69a';ctx.beginPath();ctx.arc(x(last.t),y(last.p),2.5,0,Math.PI*2);ctx.fill()}
+ if(Number.isFinite(price)){ctx.fillStyle='#dce9f8';ctx.font='bold 10px system-ui';ctx.textAlign='right';ctx.fillText('$'+fmt(price),right-2,top+10);ctx.textAlign='left'}
+ ctx.fillStyle='#8da0b8';ctx.font='10px system-ui';ctx.fillText(priceChartRange+'m ago',left,bottom+17);ctx.textAlign='right';ctx.fillText('now',right,bottom+17);ctx.textAlign='left';
+ const info=$('price-chart-reference');if(info)info.textContent='Coinbase live ticks · '+priceChartRange+'m · '+(Number.isFinite(strike)?'Strike '+'+' | +$40 target '+'+' | -$40 target '+'+(verified?' · verified':' · provisional*'):'Waiting for Polymarket strike');
+}
+function refreshAll(){render();lockAndResolve()}
+$('refresh').addEventListener('click',async()=>{await initCandles();await refreshBook();await discoverMarkets();refreshAll()});
+document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));b.classList.add('active');document.querySelectorAll('.hcard').forEach(x=>x.classList.toggle('selected',x.dataset.card===b.dataset.h))}));
+$('price-range-5').addEventListener('click',()=>{priceChartRange=5;drawChart()});$('price-range-15').addEventListener('click',()=>{priceChartRange=15;drawChart()});
+window.addEventListener('resize',()=>{drawChart();drawRsiChart()});
+(async()=>{
+ await initCandles();await refreshBook();connect();connectCoinbase();refreshCoinbaseRest();refreshAll();await refreshPolymarketStrike();await discoverMarkets();
+ setInterval(refreshAll,1000); // UI + prediction evaluation tick; data itself updates on the websocket
+ setInterval(sampleLiveRsi,RSI_SAMPLE_MS); // live RSI chart sample every 500ms
+ setInterval(refreshBook,5000);setInterval(refreshPolymarketStrike,5000);setInterval(refreshCoinbaseRest,4000);refreshBinanceRest();setInterval(refreshBinanceRest,5000);setInterval(renderFeedStatus,1000);
+ setInterval(discoverMarkets,30000); // conservative public market discovery cadence
+ setInterval(refreshMarketPrices,10000); // CLOB odds cadence, separate from UI redraw
+})();
+})();
+</script><script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+}
+</script>
+<script src="./first-touch.js?v=7"></script></body></html>+fmt(strike)+(verified?' STRIKE':' STRIKE*'));guide(strike-40,'#ff647c','
+ if(unique.length){ctx.strokeStyle='#20d69a';ctx.lineWidth=2;ctx.beginPath();unique.forEach((p,i)=>i?ctx.lineTo(x(p.t),y(p.p)):ctx.moveTo(x(p.t),y(p.p)));ctx.stroke();const last=unique.at(-1);ctx.fillStyle='#20d69a';ctx.beginPath();ctx.arc(x(last.t),y(last.p),2.5,0,Math.PI*2);ctx.fill()}
+ if(Number.isFinite(price)){ctx.fillStyle='#dce9f8';ctx.font='bold 10px system-ui';ctx.textAlign='right';ctx.fillText('$'+fmt(price),right-2,top+10);ctx.textAlign='left'}
+ ctx.fillStyle='#8da0b8';ctx.font='10px system-ui';ctx.fillText(priceChartRange+'m ago',left,bottom+17);ctx.textAlign='right';ctx.fillText('now',right,bottom+17);ctx.textAlign='left';
+ const info=$('price-chart-reference');if(info)info.textContent='Coinbase live ticks · '+priceChartRange+'m · '+(Number.isFinite(strike)?'Strike '+'+' | +$40 target '+'+' | -$40 target '+'+(verified?' · verified':' · provisional*'):'Waiting for Polymarket strike');
+}
+function refreshAll(){render();lockAndResolve()}
+$('refresh').addEventListener('click',async()=>{await initCandles();await refreshBook();await discoverMarkets();refreshAll()});
+document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));b.classList.add('active');document.querySelectorAll('.hcard').forEach(x=>x.classList.toggle('selected',x.dataset.card===b.dataset.h))}));
+$('price-range-5').addEventListener('click',()=>{priceChartRange=5;drawChart()});$('price-range-15').addEventListener('click',()=>{priceChartRange=15;drawChart()});
+window.addEventListener('resize',()=>{drawChart();drawRsiChart()});
+(async()=>{
+ await initCandles();await refreshBook();connect();connectCoinbase();refreshCoinbaseRest();refreshAll();await refreshPolymarketStrike();await discoverMarkets();
+ setInterval(refreshAll,1000); // UI + prediction evaluation tick; data itself updates on the websocket
+ setInterval(sampleLiveRsi,RSI_SAMPLE_MS); // live RSI chart sample every 500ms
+ setInterval(refreshBook,5000);setInterval(refreshPolymarketStrike,5000);setInterval(refreshCoinbaseRest,4000);refreshBinanceRest();setInterval(refreshBinanceRest,5000);setInterval(renderFeedStatus,1000);
+ setInterval(discoverMarkets,30000); // conservative public market discovery cadence
+ setInterval(refreshMarketPrices,10000); // CLOB odds cadence, separate from UI redraw
+})();
+})();
+</script><script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+}
+</script>
+<script src="./first-touch.js?v=7"></script></body></html>+fmt(strike-40)+' (-$40)')}
  if(unique.length){ctx.strokeStyle='#20d69a';ctx.lineWidth=2;ctx.beginPath();unique.forEach((p,i)=>i?ctx.lineTo(x(p.t),y(p.p)):ctx.moveTo(x(p.t),y(p.p)));ctx.stroke();const last=unique.at(-1);ctx.fillStyle='#20d69a';ctx.beginPath();ctx.arc(x(last.t),y(last.p),2.5,0,Math.PI*2);ctx.fill()}
  if(Number.isFinite(price)){ctx.fillStyle='#dce9f8';ctx.font='bold 10px system-ui';ctx.textAlign='right';ctx.fillText('$'+fmt(price),right-2,top+10);ctx.textAlign='left'}
  ctx.fillStyle='#8da0b8';ctx.font='10px system-ui';ctx.fillText(priceChartRange+'m ago',left,bottom+17);ctx.textAlign='right';ctx.fillText('now',right,bottom+17);ctx.textAlign='left';

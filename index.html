@@ -181,7 +181,7 @@ function renderFeedStatus(){
  else if(bnWsFresh){dot.className='dot';label.textContent='Binance connected · waiting for Coinbase price';}
  else{dot.className='dot bad';label.textContent='Market feeds disconnected · reconnecting';}
 }
-async function refreshBinanceRest(){
+async async function refreshBinanceRest(){
  if(binanceRestBusy)return;binanceRestBusy=true;
  try{
   const [kr,tr]=await Promise.all([

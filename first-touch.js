@@ -4,7 +4,7 @@ const money=n=>Number.isFinite(n)?'$'+n.toLocaleString('en-US',{minimumFractionD
 const time=t=>new Date(t).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:'2-digit'});
 const date=t=>new Date(t).toLocaleString([],{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
 const parse=x=>{if(Array.isArray(x))return x;try{return JSON.parse(x||'[]')}catch{return[]}};
-let rounds=load(),active=null,lastFetch=0,lastResolve=0,busy=false;
+let rounds=load(),active=null,lastFetch=0,lastResolve=0,lastPersist=0,busy=false;
 function load(){try{return JSON.parse(localStorage.getItem(KEY)||'[]')}catch{return[]}}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(rounds.slice(-1000)))}catch{}}
 function status(s,c=''){const e=$('ft-status');if(e){e.textContent=s;e.className='pill '+c}}
@@ -18,17 +18,17 @@ async function resolve(r){if(r.settled||Date.now()<r.end+1500)return;try{const e
 function render(){const now=Date.now(),feed=window.__btcTerminalSpot||{},spot=feed.price,tick=feed.tick,s=slot(now);
 if(!active||active.key!==String(s)){if(active&&!active.signal){active.status='NO TOUCH';save()}active=rounds.find(r=>r.key===String(s))||null;if(!active&&Number.isFinite(spot)){active=makeRound(s,spot,tick||now);rounds.unshift(active);rounds=rounds.slice(0,1000);save();attach(active)}}
 if(!active){status('WAITING FOR COINBASE','warn');return}
-if(Number.isFinite(spot)&&now>=active.start)touch(active,spot,tick||now);
+if(active.lastSeenAt&&now-active.lastSeenAt>2500&&!active.signal)active.trackingGap=true;\nif(Number.isFinite(spot)&&now>=active.start&&!active.trackingGap)touch(active,spot,tick||now);\nactive.lastSeenAt=now;if(now-lastPersist>1000){lastPersist=now;save()}
 if(now>=active.end&&!active.signal){active.status='NO TOUCH';save()}
 if(now>=active.end&&!active.settled&&now-lastResolve>5000){lastResolve=now;resolve(active)}
 if((!active.question||now-lastFetch>5000)&&!busy){lastFetch=now;busy=true;attach(active).finally(()=>busy=false)}
-$('ft-base').textContent=money(active.base);$('ft-round').textContent=date(active.start)+' · '+Math.max(0,Math.ceil((active.end-now)/1000))+'s left'+(active.late?' · late baseline':'');
+$('ft-base').textContent=money(active.base);$('ft-round').textContent=date(active.start)+' · '+Math.max(0,Math.ceil((active.end-now)/1000))+'s left'+(active.late?' · late baseline':'')+(active.trackingGap?' · tracking gap (excluded)':'');
 $('ft-up-target').textContent=money(active.upTarget);$('ft-down-target').textContent=money(active.downTarget);
 $('ft-up-gap').textContent=Number.isFinite(spot)?money(Math.max(0,active.upTarget-spot))+' to go':'—';$('ft-down-gap').textContent=Number.isFinite(spot)?money(Math.max(0,spot-active.downTarget))+' to go':'—';
 $('ft-signal').textContent=active.signal||(now>=active.end?'NO TOUCH':'WATCHING');$('ft-signal').className='metric '+(active.signal==='UP'?'positive':active.signal==='DOWN'?'negative':'');
 $('ft-touch-time').textContent=active.touchTime?'Touched '+time(active.touchTime)+' at '+money(active.touchPrice):'Waiting for either $40 target';
-$('ft-winner').textContent=active.winner||'PENDING';$('ft-winner').className='metric '+(active.winner==='UP'?'positive':active.winner==='DOWN'?'negative':'');$('ft-market').textContent=active.question||active.slug;
-const done=rounds.filter(r=>r.settled&&r.signal),wins=done.filter(r=>r.correct).length,loss=done.length-wins;
+$('ft-winner').textContent=active.winner||'PENDING';$('ft-winner').className='metric '+(active.winner==='UP'?'positive':active.winner==='DOWN'?'negative':'');$('ft-market').textContent=active.question||active.slug+(active.trackingGap?' · tracking gap; round excluded from accuracy':'');
+const done=rounds.filter(r=>r.settled&&r.signal&&!r.late&&!r.trackingGap),wins=done.filter(r=>r.correct).length,loss=done.length-wins;
 $('ft-resolved').textContent=done.length;$('ft-accuracy').textContent=done.length?(wins/done.length*100).toFixed(1)+'%':'—';$('ft-record').textContent=wins+' correct · '+loss+' incorrect';$('ft-count').textContent=rounds.length+' captured';
 status(active.settled?'ROUND RESOLVED':active.signal?'FIRST TOUCH '+active.signal:now>=active.end?'ROUND ENDED · NO TOUCH':'LIVE · COLLECTING',active.settled?'good':active.signal==='UP'?'good':active.signal==='DOWN'?'bad':'warn');
 $('ft-history').innerHTML=rounds.slice(0,12).map(r=>'<div class="logrow"><span class="small">'+date(r.start)+'</span><div><b class="'+(r.signal==='UP'?'positive':r.signal==='DOWN'?'negative':'neutral')+'">'+(r.signal||'NO TOUCH')+'</b> · '+money(r.base)+' → '+(r.touchPrice?money(r.touchPrice):'—')+'<div class="small">'+(r.question||r.slug)+(r.late?' · late baseline':'')+'</div></div><span>'+(r.settled?'<b class="'+(r.correct?'positive':'negative')+'">'+r.winner+' · '+(r.correct?'WIN':'LOSS')+'</b>':'<span class="pill">PENDING</span>')+'</span></div>').join('')||'<div class="small">No rounds captured yet.</div>';

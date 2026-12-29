@@ -217,16 +217,20 @@ function calc(){
 }
 function signalFor(h,m){
  if(!m)return null;let s=0,parts=[];
- const add=(condition,weight,label)=>{s+=condition?weight:-weight;parts.push(label+(condition?' bullish':' bearish'))};
+ const add=(condition,weight,label)=>{s+=condition?weight:-weight;parts.push(label+(condition?' bullish':' bearish'));};
  add(m.e9>m.e21,25,'5m EMA 9/21');add(m.price>m.e15,15,'15m EMA 21');
- if(m.rsi>=50){s+=Math.min(15,(m.rsi-50)*.6);parts.push('RSI 7 positive')}else{s-=Math.min(15,(50-m.rsi)*.6);parts.push('RSI 7 negative')}
+ if(m.rsi>=50){s+=Math.min(15,(m.rsi-50)*.6);parts.push('RSI 7 positive');}else{s-=Math.min(15,(50-m.rsi)*.6);parts.push('RSI 7 negative');}
  add(m.price>m.vwap,20,'Daily VWAP');
- if(m.delta!==null){s+=Math.max(-15,Math.min(15,m.delta*30));parts.push('Taker volume '+(m.delta>=0?'buy':'sell')+' pressure')}
- if(m.price>m.bbmid){s+=m.price>=m.upper?10:5;parts.push('Bollinger position positive')}else{s-=m.price<=m.lower?10:5;parts.push('Bollinger position negative')}
- if(m.imb!==null){s+=Math.max(-5,Math.min(5,m.imb*5));parts.push('Order-book imbalance')}
+ if(m.delta!==null){s+=Math.max(-15,Math.min(15,m.delta*30));parts.push('Taker volume '+(m.delta>=0?'buy':'sell')+' pressure');}
+ if(m.price>m.bbmid){s+=m.price>=m.upper?10:5;parts.push('Bollinger position positive');}else{s-=m.price<=m.lower?10:5;parts.push('Bollinger position negative');}
+ if(m.imb!==null){s+=Math.max(-5,Math.min(5,m.imb*5));parts.push('Order-book imbalance');}
+ const edge=calcEdge();
+ if(edge.ready){s+=Math.max(-8,Math.min(8,edge.imbalance*8));s+=Math.max(-10,Math.min(10,edge.cvdRatio*10));parts.push('Live order flow '+(edge.score>=0?'buy':'sell')+' pressure');}
+ parts.push(edge.atrPct===null?'ATR warming up':'1m ATR '+edge.atrPct.toFixed(3)+'%');
  const mult=h==='5m'?1:h==='15m'?.92:.78;s=Math.max(-100,Math.min(100,s*mult));
- const dir=s>12?'UP':s< -12?'DOWN':'NEUTRAL',strength=Math.round(Math.min(95,Math.abs(s)*.72+18));
- const edge=calcEdge();if(edge.ready){s+=Math.max(-8,Math.min(8,edge.imbalance*8));s+=Math.max(-10,Math.min(10,(edge.cvdRatio||0)*10));parts.push('Live order flow '+(edge.score>=0?'buy':'sell')+' pressure')}const atrContext=edge.atrPct===null?'ATR warming up':('1m ATR '+edge.atrPct.toFixed(3)+'%');parts.push(atrContext);s=Math.max(-100,Math.min(100,s));const dir=s>12?'UP':s< -12?'DOWN':'NEUTRAL',strength=Math.round(Math.min(95,Math.abs(s)*.72+18));return {score:s,dir,strength,parts,quality:nQuality(m)};
+ const dir=s>12?'UP':s< -12?'DOWN':'NEUTRAL';
+ const strength=Math.round(Math.min(95,Math.abs(s)*.72+18));
+ return {score:s,dir,strength,parts,quality:nQuality(m)};
 }
 function nQuality(m){return m.barCount>=80&&m.bar15Count>=22&&Date.now()-coinbaseTick<5000?'GOOD':m.barCount>=25?'LIMITED':'LOW'}
 function render(){

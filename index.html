@@ -217,11 +217,34 @@ async function refreshPolymarketStrike(){
  if(strikeFetchBusy||polymarketStrikeWindow===windowKey&&polymarketStrike!==null)return;
  strikeFetchBusy=true;
  try{
-  const iso=t=>new Date(t).toISOString();
-  const url='https://polymarket.com/api/crypto/crypto-price?'+new URLSearchParams({symbol:'BTC',eventStartTime:iso(start),variant:'fiveminute',endDate:iso(start+300000),_t:String(Date.now())});
-  const data=await getJson(url,7000),v=Number(data.openPrice);
-  if(Number.isFinite(v)&&v>0){polymarketStrike=v;polymarketStrikeWindow=windowKey;console.info('Polymarket BTC 5m strike loaded',v,new Date(start).toISOString());}else{console.warn('Polymarket strike response missing openPrice',data);}
- }catch(e){console.warn('Polymarket reference price unavailable for '+new Date(start).toISOString(),e)}
+  // Primary source: Gamma's official event metadata (Chainlink priceToBeat).
+  const slug='btc-updown-5m-'+windowKey;
+  let ev=null;
+  try{
+   const r=await getJson('https://gamma-api.polymarket.com/events?slug='+encodeURIComponent(slug),6000);
+   if(Array.isArray(r))ev=r[0]||null;
+  }catch(_){}
+  if(!ev){
+   try{
+    const r=await getJson('https://gamma-api.polymarket.com/events/keyset?slug='+encodeURIComponent(slug),6000);
+    ev=Array.isArray(r)?r[0]:(r.events||[])[0]||null;
+   }catch(_){}
+  }
+  let meta=ev?.eventMetadata||ev?.event_metadata||null;
+  if(typeof meta==='string'){try{meta=JSON.parse(meta)}catch(_){meta=null}}
+  const gammaStrike=Number(meta?.priceToBeat);
+  if(Number.isFinite(gammaStrike)&&gammaStrike>0){
+   polymarketStrike=gammaStrike;polymarketStrikeWindow=windowKey;
+   console.info('Polymarket official Gamma priceToBeat loaded',gammaStrike);
+  }else{
+   // Secondary source: Polymarket web endpoint. It may be blocked by browser CORS.
+   const iso=t=>new Date(t).toISOString();
+   const url='https://polymarket.com/api/crypto/crypto-price?'+new URLSearchParams({symbol:'BTC',eventStartTime:iso(start),variant:'fiveminute',endDate:iso(start+300000)});
+   const data=await getJson(url,7000),v=Number(data.openPrice);
+   if(Number.isFinite(v)&&v>0){polymarketStrike=v;polymarketStrikeWindow=windowKey;}
+   else console.warn('Polymarket strike not yet published for',slug,data);
+  }
+ }catch(e){console.warn('Polymarket official strike lookup failed',e)}
  finally{strikeFetchBusy=false}
  const el=$('target-5m');
  if(el)el.textContent=polymarketStrike!==null&&polymarketStrikeWindow===windowKey?'$'+fmt(polymarketStrike):'Awaiting Polymarket strike';

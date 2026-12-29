@@ -150,7 +150,22 @@ function scheduleReconnect(){setTimeout(connect,wsRetry);wsRetry=Math.min(wsRetr
 function upsertCandle(c){const i=candles.findIndex(x=>x.t===c.t);if(i>=0)candles[i]=c;else{candles.push(c);candles.sort((a,b)=>a.t-b.t);candles=candles.slice(-300)}}
 async function initCandles(){
  try{const a=await getJson('https://api.binance.us/api/v3/klines?symbol=BTCUSDT&interval=1m&limit=1000');candles=a.map(k=>({t:k[0],o:+k[1],h:+k[2],l:+k[3],c:+k[4],v:+k[5],q:+k[7],takerBuy:+k[9],closed:true}));if(candles.length)return}catch(e){console.warn('Binance.US candle history unavailable; trying Coinbase',e)}
- try{const end=Date.now(),start=end-24*60*60*1000,a=await getJson('https://api.exchange.coinbase.com/products/BTC-USD/candles?granularity=60&start='+encodeURIComponent(new Date(start).toISOString())+'&end='+encodeURIComponent(new Date(end).toISOString()),8000);if(Array.isArray(a)&&a.length)candles=a.map(k=>({t:+k[0]*1000,o:+k[3],h:+k[2],l:+k[1],c:+k[4],v:+k[5],q:+k[5],takerBuy:+k[5]*.5,closed:true})).sort((x,y)=>x.t-y.t);else throw Error('Coinbase returned no candles')}catch(e){console.error('Both candle history sources failed',e)}
+ try{
+  // Coinbase caps candle responses at 300 rows. Page backward in 1m chunks
+  // so the 15m model has enough history even when Binance.US is unavailable.
+  const end=Date.now(),all=[];let pageEnd=end;
+  for(let page=0;page<4;page++){
+   const pageStart=pageEnd-299*60000;
+   const a=await getJson('https://api.exchange.coinbase.com/products/BTC-USD/candles?granularity=60&start='+encodeURIComponent(new Date(pageStart).toISOString())+'&end='+encodeURIComponent(new Date(pageEnd).toISOString()),8000);
+   if(Array.isArray(a))all.push(...a);
+   pageEnd=pageStart;
+  }
+  const unique=new Map();
+  for(const k of all)unique.set(+k[0],{t:+k[0]*1000,o:+k[3],h:+k[2],l:+k[1],c:+k[4],v:+k[5],q:+k[5],takerBuy:+k[5]*.5,closed:true});
+  const loaded=[...unique.values()].sort((x,y)=>x.t-y.t);
+  if(loaded.length>=300)candles=loaded.slice(-1200);
+  else throw Error('Coinbase returned only '+loaded.length+' minute candles');
+ }catch(e){console.error('Both candle history sources failed',e)}
 }
 async function refreshBook(){try{const d=await getJson('https://api.binance.us/api/v3/depth?symbol=BTCUSDT&limit=5',5000);bids=d.bids.map(x=>[+x[0],+x[1]]);asks=d.asks.map(x=>[+x[0],+x[1]]);bookAt=Date.now()}catch(e){}}
 function ema(vals,p){if(vals.length<p)return null;let k=2/(p+1),v=vals.slice(0,p).reduce((a,b)=>a+b,0)/p;for(let i=p;i<vals.length;i++)v=vals[i]*k+v*(1-k);return v}
@@ -161,7 +176,7 @@ function aggregate(minutes){
  return [...groups.values()].sort((a,b)=>a.t-b.t);
 }
 function calcEdge(now=Date.now()){
- const freshBook=bookAt>0&&now-bookAt<5000&&bids.length>0&&asks.length>0;
+ const freshBook=bookAt>0&&now-bookAt<15000&&bids.length>0&&asks.length>0;
  const bidNotional=freshBook?bids.reduce((sum,x)=>sum+x[0]*x[1],0):null;
  const askNotional=freshBook?asks.reduce((sum,x)=>sum+x[0]*x[1],0):null;
  const imbalance=freshBook&&bidNotional+askNotional>0?(bidNotional-askNotional)/(bidNotional+askNotional):null;

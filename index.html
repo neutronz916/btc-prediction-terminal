@@ -217,6 +217,16 @@ async function refreshPolymarketStrike(){
  if(strikeFetchBusy||polymarketStrikeWindow===windowKey&&polymarketStrike!==null)return;
  strikeFetchBusy=true;
  try{
+  // Same-origin Vercel proxy avoids browser CORS restrictions on Polymarket's web API.
+  try{
+   const proxy=await getJson('/api/polymarket/strike?start='+windowKey,9000);
+   const official=Number(proxy?.openPrice);
+   if(proxy?.ok&&Number.isFinite(official)&&official>0){
+    polymarketStrike=official;polymarketStrikeWindow=windowKey;
+    console.info('Polymarket official Chainlink strike loaded through Vercel',official);
+   }
+  }catch(e){console.warn('Vercel Polymarket strike proxy unavailable; trying public fallbacks',e)}
+  if(polymarketStrikeWindow!==windowKey||polymarketStrike===null){
   const slug='btc-updown-5m-'+windowKey;
   const urls=[
    'https://gamma-api.polymarket.com/events/slug/'+encodeURIComponent(slug),
@@ -247,6 +257,7 @@ async function refreshPolymarketStrike(){
     const data=await getJson(url,7000),v=Number(data.openPrice);
     if(Number.isFinite(v)&&v>0){polymarketStrike=v;polymarketStrikeWindow=windowKey}
    }catch(e){console.warn('Polymarket web strike fallback failed',e,'Gamma:',last)}
+  }
   }
  }catch(e){console.warn('Polymarket official strike lookup failed',e)}
  finally{strikeFetchBusy=false}

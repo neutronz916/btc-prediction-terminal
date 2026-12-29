@@ -189,7 +189,7 @@ function calcEdge(now=Date.now()){
  const tr=[];for(let i=1;i<bars.length;i++){const c=bars[i],prev=bars[i-1].c;tr.push(Math.max(c.h-c.l,Math.abs(c.h-prev),Math.abs(c.l-prev)));}
  const recentTr=tr.slice(-14),atr=recentTr.length?recentTr.reduce((sum,v)=>sum+v,0)/recentTr.length:null;
  const atrPct=atr&&priceNow?atr/priceNow*100:null;
- const ready=imbalance!==null&&cvdRatio!==null;
+ const ready=imbalance!==null||cvdRatio!==null;
  const score=ready?Math.max(-100,Math.min(100,imbalance*55+cvdRatio*45)):null;
  return {imbalance,cvd,cvdRatio,atr,atrPct,score,ready,tradeCount:flow.length,bookAge:bookAt?now-bookAt:null};
 }
@@ -205,8 +205,8 @@ function renderEdge(){
  tone('edge-atr',null);
  put('edge-score',e.ready?Math.round(Math.abs(e.score))+'/100':'Waiting for feeds');
  put('edge-direction',e.ready?(e.score>12?'BUYING PRESSURE':e.score< -12?'SELLING PRESSURE':'BALANCED'):'Need fresh book + trades');
- const q=$('edge-quality');if(q){q.textContent=e.ready?'LIVE INPUTS':'WARMING UP';q.className='pill '+(e.ready?'good':'warn');}
- const detail=$('edge-detail');if(detail)detail.textContent='Top-5 bid/ask notional + 60s taker CVD. ATR is 1m volatility context, not directional. '+e.tradeCount+' trades in the last 60s.';
+ const q=$('edge-quality');if(q){q.textContent=e.ready?(e.imbalance!==null&&e.cvdRatio!==null?'LIVE INPUTS':'PARTIAL INPUTS'):'WARMING UP';q.className='pill '+(e.ready?'good':'warn');}
+ const detail=$('edge-detail');if(detail)detail.textContent=(e.imbalance!==null?'Top-5 order book available. ':'Order book unavailable; using available trade flow. ')+(e.cvdRatio!==null?'60s taker CVD available. ':'Waiting for taker CVD. ')+'ATR is 1m volatility context, not directional. '+e.tradeCount+' trades in the last 60s.';
  return e;
 }
 function calc(){
@@ -251,7 +251,7 @@ function updateFiveMinuteConfirmation(raw,now=Date.now()){
  if(elapsed<FIVE_MIN_WARMUP_MS)return {signal:null,label:'CALIBRATING',detail:'Collecting first 40 seconds of live-round data · '+Math.ceil((FIVE_MIN_WARMUP_MS-elapsed)/1000)+'s remaining'};
  if(now-fiveMinuteConfirmation.lastEval>=1000){
   fiveMinuteConfirmation.lastEval=now;
-  const edge=calcEdge(now),feedsReady=!!(edge.ready&&edge.tradeCount>=3&&coinbaseTick>0&&now-coinbaseTick<15000);
+  const edge=calcEdge(now),feedsReady=!!(edge.ready&&coinbaseTick>0&&now-coinbaseTick<15000);
   if(!feedsReady||!raw||raw.dir==='NEUTRAL'){
    fiveMinuteConfirmation.dir=null;fiveMinuteConfirmation.streak=0;fiveMinuteConfirmation.signal=null;
   }else if(raw.dir===fiveMinuteConfirmation.dir){
@@ -261,8 +261,8 @@ function updateFiveMinuteConfirmation(raw,now=Date.now()){
    fiveMinuteConfirmation.dir=raw.dir;fiveMinuteConfirmation.streak=1;fiveMinuteConfirmation.signal=raw;
   }
  }
- const edge=calcEdge(now),feedsReady=!!(edge.ready&&edge.tradeCount>=3&&coinbaseTick>0&&now-coinbaseTick<15000);
- if(!feedsReady)return {signal:null,label:'WAITING FOR FEEDS',detail:'Need fresh order book, trades and live Coinbase price'};
+ const edge=calcEdge(now),feedsReady=!!(edge.ready&&coinbaseTick>0&&now-coinbaseTick<15000);
+ if(!feedsReady)return {signal:null,label:'WAITING FOR FEEDS',detail:!edge.ready?'Waiting for live order-book or trade-flow data':'Waiting for a fresh Coinbase price'};
  if(fiveMinuteConfirmation.streak>=3&&fiveMinuteConfirmation.signal)return {signal:fiveMinuteConfirmation.signal,label:'CONFIRMED',detail:'Direction held for 3 consecutive checks after 40-second warm-up'};
  if(!raw)return {signal:null,label:'WAITING',detail:'Need more candle data'};
  if(raw.dir==='NEUTRAL')return {signal:null,label:'CONFIRMING',detail:'Signals are mixed · waiting for a clear direction'};

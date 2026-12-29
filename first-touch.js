@@ -18,7 +18,9 @@ async function resolve(r){if(r.settled||Date.now()<r.end+1500)return;try{const e
 function render(){const now=Date.now(),feed=window.__btcTerminalSpot||{},spot=feed.price,tick=feed.tick,s=slot(now);
 if(!active||active.key!==String(s)){if(active&&!active.signal){active.status='NO TOUCH';save()}active=rounds.find(r=>r.key===String(s))||null;if(!active&&Number.isFinite(spot)){active=makeRound(s,spot,tick||now);rounds.unshift(active);rounds=rounds.slice(0,1000);save();attach(active)}}
 if(!active){status('WAITING FOR COINBASE','warn');return}
-if(active.lastSeenAt&&now-active.lastSeenAt>2500&&!active.signal)active.trackingGap=true;\nif(Number.isFinite(spot)&&now>=active.start&&!active.trackingGap)touch(active,spot,tick||now);\nactive.lastSeenAt=now;if(now-lastPersist>1000){lastPersist=now;save()}
+if(active.lastSeenAt&&now-active.lastSeenAt>2500&&!active.signal)active.trackingGap=true;
+if(Number.isFinite(spot)&&now>=active.start&&!active.trackingGap)touch(active,spot,tick||now);
+active.lastSeenAt=now;if(now-lastPersist>1000){lastPersist=now;save()}
 if(now>=active.end&&!active.signal){active.status='NO TOUCH';save()}
 if(now>=active.end&&!active.settled&&now-lastResolve>5000){lastResolve=now;resolve(active)}
 if((!active.question||now-lastFetch>5000)&&!busy){lastFetch=now;busy=true;attach(active).finally(()=>busy=false)}

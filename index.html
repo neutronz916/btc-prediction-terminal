@@ -352,10 +352,12 @@ function renderMarkets(){
 }
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function sampleLiveRsi(){
- const bars=aggregate(5),closes=bars.map(c=>c.c);
- if(!closes.length||!Number.isFinite(coinbasePrice))return;
- closes[closes.length-1]=coinbasePrice;
- const value=rsi(closes,7),now=Date.now();if(value===null)return;
+ const now=Date.now(),live=livePriceSamples.filter(p=>p.t>=now-900000),bars=aggregate(5),closes=bars.map(c=>c.c);
+ if(Number.isFinite(coinbasePrice)&&coinbasePrice>0){if(!live.length||now-live[live.length-1].t>400)queuePriceChart(coinbasePrice,now)}
+ let value=null;
+ if(closes.length>=8){closes[closes.length-1]=coinbasePrice;value=rsi(closes,7)}
+ if(value===null&&live.length>=8)value=rsi(live.map(p=>p.p),7);
+ if(value===null){$('rsi-live-status').textContent='COLLECTING DATA';$('rsi-live-value').textContent='—';drawRsiChart();return}
  rsiHistory.push({t:now,v:value,p:coinbasePrice});while(rsiHistory.length&&rsiHistory[0].t<now-RSI_WINDOW)rsiHistory.shift();
  $('rsi-live-value').textContent=value.toFixed(1);
  $('rsi-live-status').textContent=value>=70?'OVERBOUGHT':value<=30?'OVERSOLD':'NEUTRAL';
@@ -404,6 +406,18 @@ function renderReversalStatus(){
  el.textContent=s.status==='potential'?'POTENTIAL '+dir+' · WAITING FOR BREAK':s.status==='confirmed'?'CONFIRMED '+dir+' REVERSAL':'FAILED '+dir+' REVERSAL';
  el.className='pill '+(s.status==='confirmed'?'good':s.status==='failed'?'bad':'warn');
 }
+let priceChartRange=15,livePriceSamples=[];
+let chartDrawQueued=false;
+function queuePriceChart(p,t){
+ if(Number.isFinite(p)&&p>0){
+  const at=Number.isFinite(t)?t:Date.now(),last=livePriceSamples[livePriceSamples.length-1];
+  if(!last||at>last.t)livePriceSamples.push({t:at,p});
+  while(livePriceSamples.length&&livePriceSamples[0].t<at-900000)livePriceSamples.shift();
+  if(livePriceSamples.length>3000)livePriceSamples.splice(0,livePriceSamples.length-3000);
+ }
+ if(!chartDrawQueued){chartDrawQueued=true;requestAnimationFrame(()=>{chartDrawQueued=false;try{drawChart()}catch(e){console.error('Price chart render failed',e)}})}
+}
+window.__btcTerminalOnChartPrice=queuePriceChart;
 function drawRsiChart(){
  const c=$('rsi-chart');if(!c)return;const ctx=c.getContext('2d'),rect=c.getBoundingClientRect(),dpr=window.devicePixelRatio||1,w=Math.max(10,rect.width),h=Math.max(10,rect.height);
  if(c.width!==Math.floor(w*dpr)||c.height!==Math.floor(h*dpr)){c.width=Math.floor(w*dpr);c.height=Math.floor(h*dpr)}

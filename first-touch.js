@@ -77,7 +77,7 @@ function recordSample(r,p,t){
 }
 function recalculateTouch(r){
  r.signal=null;r.touchPrice=null;r.touchTime=null;r.touchLagMs=null;
- if(!Number.isFinite(r.base))return;
+ if(!Number.isFinite(r.base)||!r.strikeVerified)return;
  r.upTarget=r.base+STEP;r.downTarget=r.base-STEP;
  for(const sample of r.priceSamples||[]){
   if(sample.p>=r.upTarget){r.signal='UP';r.touchPrice=sample.p;r.touchTime=sample.t;break}

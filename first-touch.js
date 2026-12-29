@@ -85,6 +85,12 @@ function recalculateTouch(r){
  }
  if(r.touchTime)r.touchLagMs=r.touchTime-r.start;
 }
+function detectLiveTouch(r,p,t){
+ if(r.signal||!r.strikeVerified||!Number.isFinite(r.base)||!Number.isFinite(p)||t<r.start||t>r.end)return;
+ const up=r.base+STEP,down=r.base-STEP;
+ if(p>=up){r.signal='UP';r.touchPrice=p;r.touchTime=t;r.touchLagMs=t-r.start;r.status='FIRST TOUCH UP';save()}
+ else if(p<=down){r.signal='DOWN';r.touchPrice=p;r.touchTime=t;r.touchLagMs=t-r.start;r.status='FIRST TOUCH DOWN';save()}
+}
 async function resolve(r){
  if(r.settled||Date.now()<r.end+SETTLE_WAIT)return;
  try{
@@ -106,6 +112,7 @@ if(!active){status('WAITING FOR COINBASE','warn');return}
 if(Number.isFinite(spot)&&now>=active.start&&now<=active.end){
  if(active.lastSeenAt&&now-active.lastSeenAt>2500)active.trackingGap=true;
  recordSample(active,spot,tick||now);
+ detectLiveTouch(active,spot,tick||now);
 }
 active.lastSeenAt=now;
 if(now-lastPersist>1000){lastPersist=now;save()}

@@ -11,8 +11,28 @@ function status(s,c=''){const e=$('ft-status');if(e){e.textContent=s;e.className
 function slot(now=Date.now()){const n=Math.floor(now/1000);return n-n%ROUND}
 async function eventFor(start){const slug='btc-updown-5m-'+start,r=await fetch('https://gamma-api.polymarket.com/events?slug='+slug,{cache:'no-store'});if(!r.ok)throw Error('Gamma '+r.status);const a=await r.json();return a&&a[0]||null}
 function makeRound(start,spot,tick){return{key:String(start),slug:'btc-updown-5m-'+start,start:start*1000,end:(start+ROUND)*1000,base:null,spotAtCapture:spot,baseTick:tick,upTarget:null,downTarget:null,signal:null,touchPrice:null,touchTime:null,winner:null,correct:null,settled:false,late:Date.now()-start*1000>2500,createdAt:Date.now()}}
-async function attach(r){try{const ev=await eventFor(Math.floor(r.start/1000));if(!ev)return;const m=(ev.markets||[])[0]||{};r.pmEventId=ev.id||null;r.question=ev.title||m.question||null;r.conditionId=m.conditionId||m.condition_id||null;r.pmMarketId=m.id||null;r.pmDescription=ev.description||m.description||null;r.pmOutcomes=parse(m.outcomes);r.pmOutcomePrices=parse(m.outcomePrices);r.pmClosed=!!m.closed;r.pmSlug=ev.slug||r.slug;
-try{const q=new URLSearchParams({symbol:'BTC',variant:'fiveminute',eventStartTime:new Date(r.start).toISOString(),endDate:new Date(r.end).toISOString()});const p=await fetch('https://polymarket.com/api/crypto/crypto-price?'+q,{cache:'no-store'});if(p.ok){const d=await p.json();if(Number.isFinite(+d.openPrice)&&+d.openPrice>0){r.pmTarget=+d.openPrice;r.base=+d.openPrice;r.upTarget=r.base+STEP;r.downTarget=r.base-STEP;r.referenceSource='Polymarket official BTC openPrice'}}}catch{}save()}catch{}}
+async function attach(r){
+ // Fetch the official Polymarket reference price independently of Gamma event discovery.
+ // Gamma can temporarily omit an event from its index; that must not block strike retrieval.
+ try{
+  const q=new URLSearchParams({symbol:'BTC',variant:'fiveminute',eventStartTime:new Date(r.start).toISOString(),endDate:new Date(r.end).toISOString()});
+  const p=await fetch('https://polymarket.com/api/crypto/crypto-price?'+q,{cache:'no-store'});
+  if(p.ok){
+   const d=await p.json(),v=Number(d.openPrice);
+   if(Number.isFinite(v)&&v>0){
+    r.pmTarget=v;r.base=v;r.upTarget=v+STEP;r.downTarget=v-STEP;r.referenceSource='Polymarket official BTC openPrice';r.strikeFetchedAt=Date.now();
+   }else{r.strikeError='No openPrice in Polymarket response'}
+  }else{r.strikeError='Strike endpoint HTTP '+p.status}
+ }catch(e){r.strikeError=String(e&&e.message||e)}
+ try{
+  const ev=await eventFor(Math.floor(r.start/1000));
+  if(ev){
+   const m=(ev.markets||[])[0]||{};
+   r.pmEventId=ev.id||null;r.question=ev.title||m.question||null;r.conditionId=m.conditionId||m.condition_id||null;r.pmMarketId=m.id||null;r.pmDescription=ev.description||m.description||null;r.pmOutcomes=parse(m.outcomes);r.pmOutcomePrices=parse(m.outcomePrices);r.pmClosed=!!m.closed;r.pmSlug=ev.slug||r.slug;
+  }else{r.marketLookup='Gamma event not indexed yet'}
+ }catch(e){r.marketLookup='Gamma lookup: '+String(e&&e.message||e)}
+ save();
+}
 function touch(r,p,t){if(r.signal||!Number.isFinite(p)||!Number.isFinite(r.upTarget)||!Number.isFinite(r.downTarget))return;const up=p>=r.upTarget,down=p<=r.downTarget;if(!up&&!down)return;r.signal=up?'UP':'DOWN';r.touchPrice=p;r.touchTime=t||Date.now();r.touchLagMs=r.touchTime-r.start;save()}
 async function resolve(r){if(r.settled||Date.now()<r.end+1500)return;try{const ev=await eventFor(Math.floor(r.start/1000));if(!ev)return;const m=(ev.markets||[])[0]||{},out=parse(m.outcomes),prices=parse(m.outcomePrices);let i=out.findIndex((x,j)=>+prices[j]>=.99);if(i<0)return;const w=String(out[i]||'').toUpperCase();if(!['UP','DOWN'].includes(w))return;r.winner=w;r.settled=true;r.correct=!!r.signal&&r.signal===w;r.resolvedAt=Date.now();r.pmClosed=!!m.closed;save()}catch{}}
 function render(){const now=Date.now(),feed=window.__btcTerminalSpot||{},spot=feed.price,tick=feed.tick,s=slot(now);
@@ -26,7 +46,7 @@ if(now>=active.end&&!active.settled&&now-lastResolve>5000){lastResolve=now;resol
 if((!active.question||now-lastFetch>5000)&&!busy){lastFetch=now;busy=true;attach(active).finally(()=>busy=false)}
 $('ft-base').textContent=money(active.base);$('ft-round').textContent=date(active.start)+' · '+Math.max(0,Math.ceil((active.end-now)/1000))+'s left'+(active.late?' · late baseline':'')+(active.trackingGap?' · tracking gap (excluded)':'')+(active.base===null?' · waiting for official strike':'');
 $('ft-up-target').textContent=money(active.upTarget);$('ft-down-target').textContent=money(active.downTarget);
-$('ft-up-gap').textContent=Number.isFinite(spot)?money(Math.max(0,active.upTarget-spot))+' to go':'—';$('ft-down-gap').textContent=Number.isFinite(spot)?money(Math.max(0,spot-active.downTarget))+' to go':'—';
+$('ft-up-gap').textContent=Number.isFinite(spot)&&Number.isFinite(active.upTarget)?money(Math.max(0,active.upTarget-spot))+' to go':'Waiting for strike';$('ft-down-gap').textContent=Number.isFinite(spot)&&Number.isFinite(active.downTarget)?money(Math.max(0,spot-active.downTarget))+' to go':'Waiting for strike';
 $('ft-signal').textContent=active.signal||(now>=active.end?'NO TOUCH':'WATCHING');$('ft-signal').className='metric '+(active.signal==='UP'?'positive':active.signal==='DOWN'?'negative':'');
 $('ft-touch-time').textContent=active.touchTime?'Touched '+time(active.touchTime)+' at '+money(active.touchPrice):active.base===null?'Waiting for Polymarket official strike before tracking':'Waiting for either $40 target';
 $('ft-winner').textContent=active.winner||'PENDING';$('ft-winner').className='metric '+(active.winner==='UP'?'positive':active.winner==='DOWN'?'negative':'');$('ft-market').textContent=(active.question||active.slug)+' · '+(active.referenceSource||'official strike pending')+(active.trackingGap?' · tracking gap; round excluded from accuracy':'');

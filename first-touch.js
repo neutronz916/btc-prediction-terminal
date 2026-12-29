@@ -1,4 +1,5 @@
 (()=>{'use strict';
+let lastDisplayedSpot=null,livePriceDirection='flat';
 const $=id=>document.getElementById(id),KEY='btcpt-first-touch-v1',STEP=40,ROUND=300,SETTLE_WAIT=65000;
 const money=n=>Number.isFinite(n)?'$'+n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}):'—';
 const time=t=>new Date(t).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:'2-digit'});
@@ -111,7 +112,14 @@ if(now-lastPersist>1000){lastPersist=now;save()}
 if(now>=active.end&&!active.provisional){active.provisional=true;active.provisionalAt=now;save()}
 if(now>=active.end+SETTLE_WAIT&&!active.finalized&&now-lastResolve>5000){lastResolve=now;rounds.filter(r=>now>=r.end+SETTLE_WAIT&&!r.finalized).slice(0,3).forEach(resolve)}
 if(!Number.isFinite(active.base)&&!busy&&now>=(active.nextStrikeRetryAt||0)){lastFetch=now;attach(active)}
-$('ft-live-price').textContent=money(spot);$('ft-live-price-time').textContent=Number.isFinite(spot)?'Coinbase BTC-USD · '+(tick?time(tick):'live'):'Waiting for Coinbase feed';$('ft-base').textContent=money(active.base);$('ft-round').textContent=date(active.start)+' · '+Math.max(0,Math.ceil((active.end-now)/1000))+'s left'+(active.late?' · late baseline':'')+(active.trackingGap?' · tracking gap (excluded)':'')+(active.base===null?' · waiting for official strike':now>=active.end&&!active.finalized?' · provisional; verifying in 65s':'');
+if(Number.isFinite(spot)){
+ if(Number.isFinite(lastDisplayedSpot)&&Math.abs(spot-lastDisplayedSpot)>=0.005)livePriceDirection=spot>lastDisplayedSpot?'up':'down';
+ lastDisplayedSpot=spot;
+}
+const liveEl=$('ft-live-price');
+liveEl.textContent=money(spot)+(livePriceDirection==='up'?' ↑':livePriceDirection==='down'?' ↓':'');
+liveEl.className='metric '+(livePriceDirection==='up'?'ft-live-up':livePriceDirection==='down'?'ft-live-down':'ft-live-flat');
+$('ft-live-price-time').textContent=Number.isFinite(spot)?'Coinbase BTC-USD · '+(livePriceDirection==='up'?'RISING':livePriceDirection==='down'?'FALLING':'LIVE')+' · '+(tick?time(tick):'live'):'Waiting for Coinbase feed';$('ft-base').textContent=money(active.base);$('ft-round').textContent=date(active.start)+' · '+Math.max(0,Math.ceil((active.end-now)/1000))+'s left'+(active.late?' · late baseline':'')+(active.trackingGap?' · tracking gap (excluded)':'')+(active.base===null?' · waiting for official strike':now>=active.end&&!active.finalized?' · provisional; verifying in 65s':'');
 $('ft-up-target').textContent=money(active.upTarget);$('ft-down-target').textContent=money(active.downTarget);
 $('ft-up-gap').textContent=Number.isFinite(spot)&&Number.isFinite(active.upTarget)?money(Math.max(0,active.upTarget-spot))+' to go':'Waiting for strike';$('ft-down-gap').textContent=Number.isFinite(spot)&&Number.isFinite(active.downTarget)?money(Math.max(0,spot-active.downTarget))+' to go':'Waiting for strike';
 $('ft-signal').textContent=active.signal||(now>=active.end?'PROVISIONAL · VERIFYING':'WATCHING');$('ft-signal').className='metric '+(active.signal==='UP'?'positive':active.signal==='DOWN'?'negative':'');

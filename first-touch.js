@@ -9,6 +9,7 @@ let rounds=load(),active=null,lastFetch=0,lastResolve=0,lastPersist=0,busy=false
 function load(){try{return JSON.parse(localStorage.getItem(KEY)||'[]')}catch{return[]}}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(rounds.slice(-1000)))}catch{}}
 function status(s,c=''){const e=$('ft-status');if(e){e.textContent=s;e.className='pill '+c}}
+function paintTouch(r){if(!r||!r.signal)return;const now=Date.now();const signal=$('ft-signal'),when=$('ft-touch-time');if(signal){signal.textContent=r.signal;signal.className='metric '+(r.signal==='UP'?'positive':'negative')}if(when)when.textContent='Touched '+time(r.touchTime)+' at '+money(r.touchPrice)+(Number.isFinite(r.detectionLatencyMs)?' · detected in '+r.detectionLatencyMs+'ms':'');status('FIRST TOUCH '+r.signal,r.signal==='UP'?'good':'bad')}
 function slot(now=Date.now()){const n=Math.floor(now/1000);return n-n%ROUND}
 async function eventFor(start){
  const slug='btc-updown-5m-'+start,urls=[
@@ -60,6 +61,8 @@ async function attach(r,force=false){
    r.strikeFetchedAt=Date.now();r.strikeError=null;r.nextStrikeRetryAt=null;
    if(proxy.question)r.question=proxy.question;
    if(proxy.slug)r.pmSlug=proxy.slug;
+   const live=window.__btcTerminalSpot;
+   if(live&&Number.isFinite(live.price)&&String(slot(live.tick||Date.now()))===r.key){const before=r.signal;recordSample(r,live.price,live.tick||Date.now());detectLiveTouch(r,live.price,live.tick||Date.now());if(!before&&r.signal)paintTouch(r)}
    save();return true;
   }
   r.strikeError=(proxy&&proxy.error)||('Vercel strike API HTTP '+response.status);
@@ -147,15 +150,10 @@ function onPriceTick(price,tick){
    attach(active);
   }
  }
- recordSample(active,price,now);
  const before=active.signal;
+ recordSample(active,price,now);
  detectLiveTouch(active,price,now);
- if(!before&&active.signal){
-  active.detectedAt=Date.now();
-  active.detectionLatencyMs=Math.max(0,active.detectedAt-now);
-  save();
- }
- render();
+ if(!before&&active.signal)paintTouch(active);
 }
 window.__btcTerminalOnPrice=onPriceTick;
 setInterval(render,250);render();

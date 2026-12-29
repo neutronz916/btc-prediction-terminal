@@ -138,6 +138,10 @@ async function refreshCoinbaseRest(){
  }
 }
 
+window.addEventListener('btc-terminal-rest-price',event=>{
+ const d=event.detail||{},value=Number(d.price),tick=Number(d.tick)||Date.now();
+ if(Number.isFinite(value)&&value>0){coinbasePrice=value;price=value;coinbaseTick=tick;window.__btcTerminalSpot={price:value,tick};try{render()}catch(error){console.error('Coinbase price event render failed',error)}}
+});
 window.addEventListener('btc-terminal-market-rest',event=>{
  try{
   const d=event.detail||{},now=Date.now();

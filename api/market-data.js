@@ -11,7 +11,8 @@ export default async function handler(req,res){
   "binance-klines":["https://api.binance.us/api/v3/klines?symbol=BTCUSDT&interval=1m&limit=1000","https://api.binance.com/api/v3/klines?symbol=BTCUSDT&interval=1m&limit=1000"],
   "binance-recent-klines":["https://api.binance.us/api/v3/klines?symbol=BTCUSDT&interval=1m&limit=3","https://api.binance.com/api/v3/klines?symbol=BTCUSDT&interval=1m&limit=3"],
   "binance-ticker":["https://api.binance.us/api/v3/ticker/24hr?symbol=BTCUSDT","https://api.binance.com/api/v3/ticker/24hr?symbol=BTCUSDT"],
-  "binance-depth":["https://api.binance.us/api/v3/depth?symbol=BTCUSDT&limit=5","https://api.binance.com/api/v3/depth?symbol=BTCUSDT&limit=5"]
+  "binance-depth":["https://api.binance.us/api/v3/depth?symbol=BTCUSDT&limit=5","https://api.binance.com/api/v3/depth?symbol=BTCUSDT&limit=5"],
+  "binance-trades":["https://api.binance.us/api/v3/trades?symbol=BTCUSDT&limit=500","https://api.binance.com/api/v3/trades?symbol=BTCUSDT&limit=500"]
  };
  const urls=routes[type];
  if(!urls)return res.status(400).json({error:"Unsupported market data type"});

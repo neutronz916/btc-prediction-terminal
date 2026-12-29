@@ -39,7 +39,19 @@ function eventMeta(ev){
 }
 function makeRound(start,spot,tick){return{key:String(start),slug:'btc-updown-5m-'+start,start:start*1000,end:(start+ROUND)*1000,base:null,spotAtCapture:spot,baseTick:tick,upTarget:null,downTarget:null,signal:null,touchPrice:null,touchTime:null,winner:null,correct:null,settled:false,late:Date.now()-start*1000>2500,createdAt:Date.now()}}
 async function attach(r){
- // Prefer Gamma's official Chainlink priceToBeat, accessible from GitHub Pages.
+ // Use same-origin Vercel proxy for Polymarket's official Chainlink reference strike.
+ try{
+  const start=Math.floor(r.start/1000);
+  const response=await fetch('/api/polymarket/strike?start='+start,{cache:'no-store'});
+  const proxy=await response.json();
+  if(response.ok&&proxy&&proxy.ok&&Number.isFinite(Number(proxy.openPrice))&&Number(proxy.openPrice)>0){
+   r.pmTarget=Number(proxy.openPrice);r.base=r.pmTarget;r.upTarget=r.base+STEP;r.downTarget=r.base-STEP;
+   r.referenceSource=proxy.source||'Polymarket official Chainlink reference';r.strikeFetchedAt=Date.now();r.strikeError=null;
+   save();return;
+  }
+  r.strikeError=(proxy&&proxy.error)||('Vercel strike API HTTP '+response.status);
+ }catch(e){r.strikeError='Vercel API unavailable: '+String(e&&e.message||e)}
+ // Retain Gamma and browser fallback for local/GitHub Pages preview.
  try{
   const ev=await eventFor(Math.floor(r.start/1000));
   if(ev){

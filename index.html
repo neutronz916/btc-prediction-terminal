@@ -147,12 +147,18 @@ function render(){
  $('explain').textContent='Main inputs: '+(signalFor('5m',m)?.parts.slice(0,5).join(' · ')||'calculating')+'. Scores are heuristic and not calibrated probabilities.';
  } else {$('signalquality').textContent='WARMING UP'}
  for(const [h,ms] of Object.entries(horizons)){
- const sig=signalFor(h,m);if(sig){const d=$('dir-'+h);d.textContent=sig.dir;d.className='direction '+(sig.dir==='UP'?'positive':sig.dir==='DOWN'?'negative':'neutral');
- $('score-'+h).textContent='Model strength '+sig.strength+'/100 · '+sig.quality.toLowerCase()+' data';
- $('meter-'+h).className='meter '+(sig.dir==='UP'?'up':sig.dir==='DOWN'?'down':'');$('meter-'+h).firstElementChild.style.width=sig.strength+'%';
+ const sig=signalFor(h,m);
+ if(sig){
+  const d=$('dir-'+h);d.textContent=sig.dir;d.className='direction '+(sig.dir==='UP'?'positive':sig.dir==='DOWN'?'negative':'neutral');
+  $('score-'+h).textContent='Model strength '+sig.strength+'/100 · '+sig.quality.toLowerCase()+' data';
+  $('meter-'+h).className='meter '+(sig.dir==='UP'?'up':sig.dir==='DOWN'?'down':'');
+  $('meter-'+h).firstElementChild.style.width=sig.strength+'%';
+ }else{
+  $('dir-'+h).textContent='WAITING';$('score-'+h).textContent='Need more candle data';
+ }
+ $('target-'+h).textContent=h==='5m'?(polymarketStrike!==null&&polymarketStrikeWindow===boundary(Date.now(),300000)/1000?'$'+fmt(polymarketStrike):'Awaiting Polymarket strike'):'$'+fmt(price);
  $('close-'+h).textContent=fmtTime(nextBoundary(Date.now(),ms));
- }else{$('dir-'+h).textContent='WAITING';$('score-'+h).textContent='Need more candle data'}
- $('target-'+h).textContent=h==='5m'?(polymarketStrike!==null&&polymarketStrikeWindow===boundary(Date.now(),300000)/1000?'
+ }
  renderMarkets();renderLog();drawChart();
 }
 function nextBoundary(now,ms){return (Math.floor(now/ms)+1)*ms}

@@ -46,6 +46,7 @@
  <div class="sectionhead"><h2>$40 First-Touch Backtest · BTC 5M</h2><span class="pill warn" id="ft-status">STARTING</span></div>
  <div class="small" style="margin-bottom:12px">Polymarket official strike ± $40, monitored against live Coinbase BTC-USD. The contract itself settles using Polymarket’s stated oracle; Coinbase touch signals are a comparison proxy, not the settlement feed.</div>
  <div class="kv">
+  <div class="kvitem"><div class="eyebrow">LIVE COINBASE BTC-USD</div><div class="metric" id="ft-live-price">—</div><div class="small" id="ft-live-price-time">Waiting for live feed</div></div>
   <div class="kvitem"><div class="eyebrow">Polymarket official strike</div><div class="metric" id="ft-base">—</div><div class="small" id="ft-round">Waiting for round</div></div>
   <div class="kvitem"><div class="eyebrow">UP first-touch target</div><div class="metric positive" id="ft-up-target">—</div><div class="small" id="ft-up-gap">+$40.00</div></div>
   <div class="kvitem"><div class="eyebrow">DOWN first-touch target</div><div class="metric negative" id="ft-down-target">—</div><div class="small" id="ft-down-gap">−$40.00</div></div>
@@ -1036,7 +1037,7 @@ if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(()=>{}));
 }
 </script>
-<script src="./first-touch.js"></script></body></html>+fmt(price);$('close-'+h).textContent=fmtTime(nextBoundary(Date.now(),ms));
+<script src="./first-touch.js?v=7"></script></body></html>+fmt(price);$('close-'+h).textContent=fmtTime(nextBoundary(Date.now(),ms));
  }else{$('dir-'+h).textContent='WAITING';$('score-'+h).textContent='Need more candle data'}}
  renderMarkets();renderLog();drawChart();
 }

@@ -10,13 +10,32 @@ function save(){try{localStorage.setItem(KEY,JSON.stringify(rounds.slice(-1000))
 function status(s,c=''){const e=$('ft-status');if(e){e.textContent=s;e.className='pill '+c}}
 function slot(now=Date.now()){const n=Math.floor(now/1000);return n-n%ROUND}
 async function eventFor(start){
- const slug='btc-updown-5m-'+start;
- let r=await fetch('https://gamma-api.polymarket.com/events?slug='+slug,{cache:'no-store'});
- if(r.ok){const a=await r.json();if(Array.isArray(a)&&a[0])return a[0]}
- r=await fetch('https://gamma-api.polymarket.com/events/keyset?slug='+slug,{cache:'no-store'});
- if(!r.ok)throw Error('Gamma event lookup HTTP '+r.status);
- const d=await r.json();
- return Array.isArray(d)?d[0]:(d.events||[])[0]||null;
+ const slug='btc-updown-5m-'+start,urls=[
+  'https://gamma-api.polymarket.com/events/slug/'+encodeURIComponent(slug),
+  'https://gamma-api.polymarket.com/events?slug='+encodeURIComponent(slug),
+  'https://gamma-api.polymarket.com/events/keyset?slug='+encodeURIComponent(slug)
+ ];
+ let last='not found';
+ for(const url of urls){
+  try{
+   const res=await fetch(url,{cache:'no-store',headers:{'Accept':'application/json'}});
+   if(!res.ok){last='HTTP '+res.status;continue}
+   const d=await res.json();
+   const ev=Array.isArray(d)?d[0]:(d&&Array.isArray(d.events)?d.events[0]:d);
+   if(ev&&((ev.slug===slug)||ev.eventMetadata||ev.event_metadata||Array.isArray(ev.markets)))return ev;
+  }catch(e){last=String(e&&e.message||e)}
+ }
+ throw Error('Gamma lookup '+last);
+}
+function eventMeta(ev){
+ const candidates=[ev&&ev.eventMetadata,ev&&ev.event_metadata,ev&&ev.metadata,
+  ev&&ev.markets&&ev.markets[0]&&ev.markets[0].eventMetadata,
+  ev&&ev.markets&&ev.markets[0]&&ev.markets[0].event_metadata];
+ for(let m of candidates){
+  if(typeof m==='string'){try{m=JSON.parse(m)}catch{m=null}}
+  if(m&&typeof m==='object')return m;
+ }
+ return {};
 }
 function makeRound(start,spot,tick){return{key:String(start),slug:'btc-updown-5m-'+start,start:start*1000,end:(start+ROUND)*1000,base:null,spotAtCapture:spot,baseTick:tick,upTarget:null,downTarget:null,signal:null,touchPrice:null,touchTime:null,winner:null,correct:null,settled:false,late:Date.now()-start*1000>2500,createdAt:Date.now()}}
 async function attach(r){
@@ -26,14 +45,12 @@ async function attach(r){
   if(ev){
    const m=(ev.markets||[])[0]||{};
    r.pmEventId=ev.id||null;r.question=ev.title||m.question||null;r.conditionId=m.conditionId||m.condition_id||null;r.pmMarketId=m.id||null;r.pmDescription=ev.description||m.description||null;r.pmOutcomes=parse(m.outcomes);r.pmOutcomePrices=parse(m.outcomePrices);r.pmClosed=!!m.closed;r.pmSlug=ev.slug||r.slug;
-   let meta=ev.eventMetadata||ev.event_metadata||null;
-   if(typeof meta==='string'){try{meta=JSON.parse(meta)}catch{meta=null}}
-   if(!meta&&Array.isArray(m.events)&&m.events[0]){meta=m.events[0].eventMetadata||m.events[0].event_metadata||null;if(typeof meta==='string'){try{meta=JSON.parse(meta)}catch{meta=null}}}
-   const strike=Number(meta&&meta.priceToBeat);
+   const meta=eventMeta(ev);
+   const strike=Number(meta.priceToBeat??ev.priceToBeat??m.priceToBeat);
    if(Number.isFinite(strike)&&strike>0){
     r.pmTarget=strike;r.base=strike;r.upTarget=strike+STEP;r.downTarget=strike-STEP;
     r.referenceSource='Polymarket official Chainlink priceToBeat';r.strikeFetchedAt=Date.now();r.strikeError=null;
-   }else{r.marketLookup='Gamma event found; waiting for official priceToBeat'}
+   }else{r.marketLookup='Gamma event found; priceToBeat not published yet'}
   }else{r.marketLookup='Gamma event not indexed yet'}
  }catch(e){r.marketLookup='Gamma lookup failed: '+String(e&&e.message||e)}
  // Fallback to Polymarket's web crypto-price endpoint if Gamma has not exposed the strike yet.

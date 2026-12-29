@@ -72,7 +72,7 @@ const $=id=>document.getElementById(id), fmt=n=>Number.isFinite(n)?n.toLocaleStr
 const fmtPct=n=>Number.isFinite(n)?(n>=0?'+':'')+n.toFixed(2)+'%':'—';
 const horizons={'5m':300000,'15m':900000,'1h':3600000};
 let price=null,coinbasePrice=null,binancePrice=null,dayChange=null,volume=null,lastTick=0,coinbaseTick=0,candles=[], bids=[], asks=[], bookAt=0, ws=null, coinbaseWs=null, wsRetry=1000, marketMatches={}, model={}, lastUi=0, lastPm=0, predictions=loadLog(),polymarketStrike=null,polymarketStrikeWindow=0,strikeFetchBusy=false;
-const rsiHistory=[]; const divergenceMarkers=[]; const RSI_WINDOW=15*60*1000, RSI_SAMPLE_MS=500;
+const rsiHistory=[];const rsiPriceSamples=[]; const divergenceMarkers=[]; const RSI_WINDOW=15*60*1000, RSI_SAMPLE_MS=500;
 function loadLog(){try{return JSON.parse(localStorage.getItem('btcpt-log')||'[]')}catch{return[]}}
 function saveLog(){try{localStorage.setItem('btcpt-log',JSON.stringify(predictions.slice(-500)))}catch{}}
 function fmtTime(t){return new Date(t).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'})}
@@ -352,16 +352,27 @@ function renderMarkets(){
 }
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function sampleLiveRsi(){
- const now=Date.now(),live=livePriceSamples.filter(p=>p.t>=now-900000),bars=aggregate(5),closes=bars.map(c=>c.c);
- if(Number.isFinite(coinbasePrice)&&coinbasePrice>0){if(!live.length||now-live[live.length-1].t>400)queuePriceChart(coinbasePrice,now)}
- let value=null;
- if(closes.length>=8){closes[closes.length-1]=coinbasePrice;value=rsi(closes,7)}
- if(value===null&&live.length>=8)value=rsi(live.map(p=>p.p),7);
- if(value===null){$('rsi-live-status').textContent='COLLECTING DATA';$('rsi-live-value').textContent='—';drawRsiChart();return}
- rsiHistory.push({t:now,v:value,p:coinbasePrice});while(rsiHistory.length&&rsiHistory[0].t<now-RSI_WINDOW)rsiHistory.shift();
- $('rsi-live-value').textContent=value.toFixed(1);
- $('rsi-live-status').textContent=value>=70?'OVERBOUGHT':value<=30?'OVERSOLD':'NEUTRAL';
- $('rsi-live-status').className='pill '+(value>=70?'bad':value<=30?'good':'');drawRsiChart();
+ const now=Date.now(),activePrice=coinbaseTick&&now-coinbaseTick<15000&&Number.isFinite(coinbasePrice)&&coinbasePrice>0?coinbasePrice:(Number.isFinite(binancePrice)&&binancePrice>0?binancePrice:null);
+ if(activePrice!==null){
+  const last=rsiPriceSamples.at(-1);
+  if(!last||now-last.t>=RSI_SAMPLE_MS)rsiPriceSamples.push({t:now,p:activePrice});
+  while(rsiPriceSamples.length&&rsiPriceSamples[0].t<now-RSI_WINDOW)rsiPriceSamples.shift();
+  const live=rsiPriceSamples.map(p=>p.p),value=rsi(live,7);
+  if(value!==null){
+   rsiHistory.push({t:now,v:value,p:activePrice});
+   while(rsiHistory.length&&rsiHistory[0].t<now-RSI_WINDOW)rsiHistory.shift();
+   $('rsi-live-value').textContent=value.toFixed(1);
+   $('rsi-live-status').textContent=value>=70?'OVERBOUGHT':value<=30?'OVERSOLD':'NEUTRAL';
+   $('rsi-live-status').className='pill '+(value>=70?'bad':value<=30?'good':'');
+  }else{
+   $('rsi-live-status').textContent='COLLECTING DATA';
+   $('rsi-live-value').textContent=(live.length+'/8');
+  }
+ }else{
+  $('rsi-live-status').textContent='WAITING FOR PRICE FEED';
+  $('rsi-live-value').textContent='—';
+ }
+ drawRsiChart();
 }
 function detectRsiDivergence(pts){
  const radius=12,minGap=30000,lows=[],highs=[];
@@ -462,33 +473,38 @@ function drawRsiChart(){
 function drawChart(){
  const c=$('chart');if(!c)return;const ctx=c.getContext('2d'),rect=c.getBoundingClientRect(),dpr=window.devicePixelRatio||1,w=Math.max(10,rect.width),h=Math.max(10,rect.height);
  if(c.width!==Math.floor(w*dpr)||c.height!==Math.floor(h*dpr)){c.width=Math.floor(w*dpr);c.height=Math.floor(h*dpr)}ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
- const now=Date.now(),start=syncPriceChartRound(now),end=start+PRICE_ROUND_MS,arr=candles.filter(a=>a.t>=start&&a.t<end),ticks=livePriceSamples.filter(a=>a.t>=start&&a.t<end&&a.t<=now),touch=window.__btcTerminalFirstTouch?window.__btcTerminalFirstTouch():null,strike=touch&&Number.isFinite(touch.base)?touch.base:null,verified=!!(touch&&touch.verified),points=[];
- arr.forEach(a=>points.push({t:a.t+30000,p:a.c}));ticks.forEach(a=>points.push(a));points.sort((a,b)=>a.t-b.t);
- const unique=[];for(const p of points){if(unique.length&&p.t===unique.at(-1).t)unique[unique.length-1]=p;else unique.push(p)}
- const vals=unique.map(a=>a.p);arr.forEach(a=>vals.push(a.l,a.h));if(Number.isFinite(price))vals.push(price);if(Number.isFinite(strike))vals.push(strike-40,strike,strike+40);
- if(vals.length<2){ctx.fillStyle='#8da0b8';ctx.font='12px system-ui';ctx.fillText('Waiting for live price history…',12,24);return}
+ const now=Date.now(),start=syncPriceChartRound(now),end=start+PRICE_ROUND_MS,ticks=livePriceSamples.filter(a=>a.t>=start&&a.t<end&&a.t<=now),touch=window.__btcTerminalFirstTouch?window.__btcTerminalFirstTouch():null,strike=touch&&Number.isFinite(touch.base)?touch.base:null,verified=!!(touch&&touch.verified);
+ const vals=ticks.map(a=>a.p);if(Number.isFinite(price)&&price>0)vals.push(price);if(Number.isFinite(strike))vals.push(strike-40,strike,strike+40);
+ const left=62,right=w-8,top=12,bottom=h-27,x=t=>left+Math.max(0,Math.min(1,(t-start)/PRICE_ROUND_MS))*(right-left);
+ if(vals.length<1){ctx.fillStyle='#8da0b8';ctx.font='12px system-ui';ctx.fillText('Waiting for live price ticks…',12,24);return}
  let min=Math.min(...vals),max=Math.max(...vals),pad=Math.max((max-min)*.12,18);min-=pad;max+=pad;
- const left=62,right=w-8,top=12,bottom=h-27,x=t=>left+Math.max(0,Math.min(1,(t-start)/PRICE_ROUND_MS))*(right-left),y=v=>bottom-(v-min)/(max-min)*(bottom-top);
+ const y=v=>bottom-(v-min)/(max-min)*(bottom-top);
  ctx.font='10px system-ui';ctx.lineWidth=1;ctx.strokeStyle='#1e2c3e';ctx.fillStyle='#8da0b8';
  for(let i=0;i<5;i++){const v=max-(max-min)*i/4,yy=y(v);ctx.beginPath();ctx.moveTo(left,yy);ctx.lineTo(right,yy);ctx.stroke();ctx.fillText('$'+v.toLocaleString('en-US',{maximumFractionDigits:0}),3,yy+3)}
  const guide=(v,color,label)=>{const yy=y(v);ctx.save();ctx.setLineDash([5,4]);ctx.strokeStyle=color;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(left,yy);ctx.lineTo(right,yy);ctx.stroke();ctx.restore();ctx.fillStyle=color;ctx.font='bold 10px system-ui';ctx.textAlign='right';ctx.fillText(label,right-3,Math.max(top+10,yy-4));ctx.textAlign='left'};
  if(Number.isFinite(strike)){guide(strike+40,'#20d69a','TARGET +$40');guide(strike,'#f5bf55',verified?'POLYMARKET STRIKE':'STRIKE*');guide(strike-40,'#ff647c','TARGET -$40')}
- if(unique.length){ctx.strokeStyle='#20d69a';ctx.lineWidth=2;ctx.beginPath();unique.forEach((p,i)=>i?ctx.lineTo(x(p.t),y(p.p)):ctx.moveTo(x(p.t),y(p.p)));ctx.stroke();const last=unique.at(-1);ctx.fillStyle='#20d69a';ctx.beginPath();ctx.arc(x(last.t),y(last.p),2.5,0,Math.PI*2);ctx.fill()}
- if(Number.isFinite(price)){ctx.fillStyle='#dce9f8';ctx.font='bold 10px system-ui';ctx.textAlign='right';ctx.fillText('$'+fmt(price),right-2,top+10);ctx.textAlign='left'}
+ if(ticks.length){ctx.strokeStyle='#20d69a';ctx.lineWidth=2;ctx.beginPath();ticks.forEach((p,i)=>i?ctx.lineTo(x(p.t),y(p.p)):ctx.moveTo(x(p.t),y(p.p)));ctx.stroke();
+  let smooth=ticks[0].p,k=2/21;ctx.strokeStyle='#65a9ff';ctx.lineWidth=1.5;ctx.beginPath();ticks.forEach((p,i)=>{smooth=i?smooth+(p.p-smooth)*k:p.p;i?ctx.lineTo(x(p.t),y(smooth)):ctx.moveTo(x(p.t),y(smooth))});ctx.stroke();
+  const last=ticks[ticks.length-1];ctx.fillStyle='#20d69a';ctx.beginPath();ctx.arc(x(last.t),y(last.p),2.5,0,Math.PI*2);ctx.fill();
+ }
+ if(Number.isFinite(price)&&price>0){ctx.fillStyle='#dce9f8';ctx.font='bold 10px system-ui';ctx.textAlign='right';ctx.fillText('$'+fmt(price),right-2,top+10);ctx.textAlign='left'}
  ctx.fillStyle='#8da0b8';ctx.font='10px system-ui';ctx.fillText('ROUND START',left,bottom+17);ctx.textAlign='right';ctx.fillText('ROUND END',right,bottom+17);ctx.textAlign='left';
- const info=$('price-chart-reference');if(info)info.textContent='5-minute round · resets at '+fmtTime(start)+(Number.isFinite(strike)?' · Strike '+money(strike):' · Waiting for Polymarket strike');
+ const info=$('price-chart-reference');if(info)info.textContent='Coinbase live ticks · 5-minute round · resets at '+fmtTime(start)+(Number.isFinite(strike)?' · Strike '+money(strike):' · Waiting for Polymarket strike');
 }
 function refreshAll(){render();lockAndResolve()}
 $('refresh').addEventListener('click',async()=>{await initCandles();await refreshBook();await discoverMarkets();refreshAll()});
 document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));b.classList.add('active');document.querySelectorAll('.hcard').forEach(x=>x.classList.toggle('selected',x.dataset.card===b.dataset.h))}));
 window.addEventListener('resize',()=>{drawChart();drawRsiChart()});
 (async()=>{
- await initCandles();await refreshBook();connect();connectCoinbase();refreshCoinbaseRest();refreshAll();await refreshPolymarketStrike();await discoverMarkets();
- setInterval(refreshAll,1000); // UI + prediction evaluation tick; data itself updates on the websocket
- setInterval(sampleLiveRsi,RSI_SAMPLE_MS); // live RSI chart sample every 500ms
- setInterval(refreshBook,5000);setInterval(refreshPolymarketStrike,5000);setInterval(refreshCoinbaseRest,4000);refreshBinanceRest();setInterval(refreshBinanceRest,5000);setInterval(renderFeedStatus,1000);
- setInterval(discoverMarkets,30000); // conservative public market discovery cadence
- setInterval(refreshMarketPrices,10000); // CLOB odds cadence, separate from UI redraw
+ // Start live feeds and chart timers immediately; slow HTTP lookups must not block RSI sampling.
+ connect();connectCoinbase();refreshCoinbaseRest();
+ setInterval(refreshAll,1000);
+ setInterval(sampleLiveRsi,RSI_SAMPLE_MS);
+ setInterval(refreshBook,5000);setInterval(refreshPolymarketStrike,5000);setInterval(refreshCoinbaseRest,4000);
+ refreshBinanceRest();setInterval(refreshBinanceRest,5000);setInterval(renderFeedStatus,1000);
+ setInterval(discoverMarkets,30000);setInterval(refreshMarketPrices,10000);
+ initCandles().then(()=>{refreshAll();drawChart();drawRsiChart()}).catch(e=>console.error('Candle history init failed',e));
+ refreshBook();refreshPolymarketStrike();discoverMarkets();
 })();
 })();
 </script><script>

@@ -155,6 +155,7 @@ function onPriceTick(price,tick){
  detectLiveTouch(active,price,now);
  if(!before&&active.signal)paintTouch(active);
 }
+window.__btcTerminalFirstTouch=()=>active?{base:active.base,verified:active.strikeVerified===true,upTarget:active.upTarget,downTarget:active.downTarget}:null;
 window.__btcTerminalOnPrice=onPriceTick;
 setInterval(render,250);render();
 })();

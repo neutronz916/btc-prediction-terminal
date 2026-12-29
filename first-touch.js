@@ -15,14 +15,19 @@ async function attach(r){
  // Fetch the official Polymarket reference price independently of Gamma event discovery.
  // Gamma can temporarily omit an event from its index; that must not block strike retrieval.
  try{
-  const q=new URLSearchParams({symbol:'BTC',variant:'fiveminute',eventStartTime:new Date(r.start).toISOString(),endDate:new Date(r.end).toISOString()});
-  const p=await fetch('https://polymarket.com/api/crypto/crypto-price?'+q,{cache:'no-store'});
+  const q=new URLSearchParams({symbol:'BTC',variant:'fiveminute',eventStartTime:new Date(r.start).toISOString(),endDate:new Date(r.end).toISOString(),_t:String(Date.now())});
+  const url='https://polymarket.com/api/crypto/crypto-price?'+q.toString();
+  r.strikeRequestUrl=url;
+  const p=await fetch(url,{method:'GET',mode:'cors',credentials:'omit',cache:'no-store',headers:{'Accept':'application/json'}});
+  r.strikeHttpStatus=p.status;
+  const raw=await p.text();
+  let d;try{d=JSON.parse(raw)}catch(e){throw new Error('HTTP '+p.status+' returned non-JSON: '+raw.slice(0,120))}
   if(p.ok){
-   const d=await p.json(),v=Number(d.openPrice);
+   const v=Number(d.openPrice);
    if(Number.isFinite(v)&&v>0){
-    r.pmTarget=v;r.base=v;r.upTarget=v+STEP;r.downTarget=v-STEP;r.referenceSource='Polymarket official BTC openPrice';r.strikeFetchedAt=Date.now();
-   }else{r.strikeError='No openPrice in Polymarket response'}
-  }else{r.strikeError='Strike endpoint HTTP '+p.status}
+    r.pmTarget=v;r.base=v;r.upTarget=v+STEP;r.downTarget=v-STEP;r.referenceSource='Polymarket official BTC openPrice';r.strikeFetchedAt=Date.now();r.strikeError=null;
+   }else{r.strikeError='HTTP '+p.status+' but openPrice missing: '+JSON.stringify(d).slice(0,180)}
+  }else{r.strikeError='Strike endpoint HTTP '+p.status+': '+raw.slice(0,140)}
  }catch(e){r.strikeError=String(e&&e.message||e)}
  try{
   const ev=await eventFor(Math.floor(r.start/1000));
@@ -48,11 +53,11 @@ $('ft-base').textContent=money(active.base);$('ft-round').textContent=date(activ
 $('ft-up-target').textContent=money(active.upTarget);$('ft-down-target').textContent=money(active.downTarget);
 $('ft-up-gap').textContent=Number.isFinite(spot)&&Number.isFinite(active.upTarget)?money(Math.max(0,active.upTarget-spot))+' to go':'Waiting for strike';$('ft-down-gap').textContent=Number.isFinite(spot)&&Number.isFinite(active.downTarget)?money(Math.max(0,spot-active.downTarget))+' to go':'Waiting for strike';
 $('ft-signal').textContent=active.signal||(now>=active.end?'NO TOUCH':'WATCHING');$('ft-signal').className='metric '+(active.signal==='UP'?'positive':active.signal==='DOWN'?'negative':'');
-$('ft-touch-time').textContent=active.touchTime?'Touched '+time(active.touchTime)+' at '+money(active.touchPrice):active.base===null?'Waiting for Polymarket official strike before tracking':'Waiting for either $40 target';
-$('ft-winner').textContent=active.winner||'PENDING';$('ft-winner').className='metric '+(active.winner==='UP'?'positive':active.winner==='DOWN'?'negative':'');$('ft-market').textContent=(active.question||active.slug)+' · '+(active.referenceSource||'official strike pending')+(active.trackingGap?' · tracking gap; round excluded from accuracy':'');
+$('ft-touch-time').textContent=active.touchTime?'Touched '+time(active.touchTime)+' at '+money(active.touchPrice):active.base===null?'Strike unavailable: '+(active.strikeError||'retrying Polymarket request'):'Waiting for either $40 target';
+$('ft-winner').textContent=active.winner||'PENDING';$('ft-winner').className='metric '+(active.winner==='UP'?'positive':active.winner==='DOWN'?'negative':'');$('ft-market').textContent=(active.question||active.slug)+' · '+(active.referenceSource||active.strikeError||'official strike pending')+(active.trackingGap?' · tracking gap; round excluded from accuracy':'');
 const done=rounds.filter(r=>r.settled&&r.signal&&r.referenceSource&&!r.late&&!r.trackingGap),wins=done.filter(r=>r.correct).length,loss=done.length-wins;
 $('ft-resolved').textContent=done.length;$('ft-accuracy').textContent=done.length?(wins/done.length*100).toFixed(1)+'%':'—';$('ft-record').textContent=wins+' correct · '+loss+' incorrect';$('ft-count').textContent=rounds.length+' captured';
-status(active.settled?'ROUND RESOLVED':active.signal?'FIRST TOUCH '+active.signal:now>=active.end?'ROUND ENDED · NO TOUCH':'LIVE · COLLECTING',active.settled?'good':active.signal==='UP'?'good':active.signal==='DOWN'?'bad':'warn');
+status(active.settled?'ROUND RESOLVED':active.signal?'FIRST TOUCH '+active.signal:active.base===null?'STRIKE UNAVAILABLE':now>=active.end?'ROUND ENDED · NO TOUCH':'LIVE · COLLECTING',active.settled?'good':active.signal==='UP'?'good':active.signal==='DOWN'?'bad':'warn');
 $('ft-history').innerHTML=rounds.slice(0,12).map(r=>'<div class="logrow"><span class="small">'+date(r.start)+'</span><div><b class="'+(r.signal==='UP'?'positive':r.signal==='DOWN'?'negative':'neutral')+'">'+(r.signal||'NO TOUCH')+'</b> · '+money(r.base)+' → '+(r.touchPrice?money(r.touchPrice):'—')+'<div class="small">'+(r.question||r.slug)+(r.late?' · late baseline':'')+'</div></div><span>'+(r.settled?'<b class="'+(r.correct?'positive':'negative')+'">'+r.winner+' · '+(r.correct?'WIN':'LOSS')+'</b>':'<span class="pill">PENDING</span>')+'</span></div>').join('')||'<div class="small">No rounds captured yet.</div>';
 }
 setInterval(render,250);render();

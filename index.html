@@ -115,18 +115,27 @@ function connectCoinbase(){
 async function refreshCoinbaseRest(){
  if(coinbaseRestBusy)return;coinbaseRestBusy=true;
  try{
-  let d;
-  try{
-   const proxy=await getJson('/api/market-data?type=coinbase-ticker',9000);d=proxy.data;
-   const value=Number(d?.price??d?.data?.amount);
-   if(Number.isFinite(value)&&value>0){coinbasePrice=value;price=value;coinbaseTick=Date.now();coinbaseRestSource=proxy.source||'Coinbase proxy'}
-   else throw Error('Proxy returned no valid Coinbase price');
-  }catch(proxyError){
-   try{d=await getJson('https://api.exchange.coinbase.com/products/BTC-USD/ticker',5000);if(Number.isFinite(+d.price)){coinbasePrice=+d.price;price=coinbasePrice;coinbaseTick=Date.now();coinbaseRestSource='Coinbase direct'}}
-   catch(_){const x=await getJson('https://api.coinbase.com/v2/prices/BTC-USD/spot',5000);if(Number.isFinite(+x?.data?.amount)){coinbasePrice=+x.data.amount;price=coinbasePrice;coinbaseTick=Date.now();coinbaseRestSource='Coinbase spot direct'}}
+  const proxy=await getJson('/api/market-data?type=coinbase-ticker',9000);
+  const d=proxy?.data||{},value=Number(d.price??d.data?.amount);
+  if(!Number.isFinite(value)||value<=0)throw Error('Proxy returned no valid Coinbase price');
+  coinbasePrice=value;price=value;coinbaseTick=Date.now();coinbaseRestSource=proxy.source||'Coinbase proxy';
+ }catch(e){
+  console.error('Coinbase same-origin REST refresh failed',e);
+  const label=$('wsstatus');if(label)label.textContent='Coinbase proxy error · '+String(e?.message||e);
+ }finally{
+  coinbaseRestBusy=false;
+  if(Number.isFinite(coinbasePrice)&&coinbasePrice>0){
+   const tick=coinbaseTick||Date.now();
+   window.__btcTerminalSpot={price:coinbasePrice,tick};
+   const spot=$('spot'),last=$('lasttick');
+   if(spot)spot.textContent='$'+fmt(coinbasePrice);
+   if(last)last.textContent=coinbaseRestSource+' · '+fmtTime(tick);
+   if(typeof window.__btcTerminalOnChartPrice==='function')window.__btcTerminalOnChartPrice(coinbasePrice,tick);
+   if(typeof window.__btcTerminalOnPrice==='function')window.__btcTerminalOnPrice(coinbasePrice,tick);
+   try{render()}catch(e){console.error('Terminal render failed after Coinbase update',e)}
   }
- }catch(_){}
- finally{coinbaseRestBusy=false;if(Number.isFinite(coinbasePrice)){window.__btcTerminalSpot={price:coinbasePrice,tick:coinbaseTick||Date.now()};if(typeof window.__btcTerminalOnChartPrice==='function')window.__btcTerminalOnChartPrice(coinbasePrice,coinbaseTick||Date.now());if(typeof window.__btcTerminalOnPrice==='function')window.__btcTerminalOnPrice(coinbasePrice,coinbaseTick||Date.now());render()}}
+  renderFeedStatus();
+ }
 }
 
 function renderFeedStatus(){

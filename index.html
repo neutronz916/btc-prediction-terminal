@@ -392,7 +392,7 @@ window.addEventListener('resize',()=>{drawChart();drawRsiChart()});
  await initCandles();await refreshBook();connect();connectCoinbase();refreshAll();await refreshPolymarketStrike();await discoverMarkets();
  setInterval(refreshAll,1000); // UI + prediction evaluation tick; data itself updates on the websocket
  setInterval(sampleLiveRsi,RSI_SAMPLE_MS); // live RSI chart sample every 500ms
- setInterval(refreshBook,5000);setInterval(refreshPolymarketStrike,5000);setInterval(refreshPolymarketStrike,5000);setInterval(refreshCoinbaseRest,4000);
+ setInterval(refreshBook,5000);setInterval(refreshPolymarketStrike,5000);setInterval(refreshCoinbaseRest,4000);
  setInterval(discoverMarkets,30000); // conservative public market discovery cadence
  setInterval(refreshMarketPrices,10000); // CLOB odds cadence, separate from UI redraw
 })();
@@ -402,7 +402,7 @@ if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(()=>{}));
 }
 </script>
-<script src="./first-touch.js"></script></body></html>+fmt(polymarketStrike):'Awaiting Polymarket strike';
+<script src="./first-touch.js?v=2"></script></body></html>+fmt(polymarketStrike):'Awaiting Polymarket strike';
 }
 
 function lockAndResolve(){

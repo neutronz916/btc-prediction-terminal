@@ -25,22 +25,14 @@
 </section>
 <div class="toolbar"><div class="tabs"><button class="tab active" data-h="5m">5 MIN</button><button class="tab" data-h="15m">15 MIN</button><button class="tab" data-h="1h">1 HOUR</button></div><div style="display:flex;gap:8px;align-items:center"><span class="small" id="refreshlabel">Live feed · UI 1s</span><button class="btn" id="refresh">↻ Refresh</button></div></div>
 <section class="grid" id="horizons">
- <article class="panel hcard selected" data-card="5m"><div class="hhead"><span class="eyebrow">5-minute outlook</span><span class="tag">5M</span></div><div class="direction neutral" id="dir-5m">WAITING</div><div class="strength" id="score-5m">Collecting market data…</div><div class="meter" id="meter-5m"><i style="width:0%"></i></div><div class="rowline"><span>Polymarket official strike</span><b id="target-5m">—</b></div><div class="rowline"><span>Window closes</span><b id="close-5m">—</b></div><div class="rowline"><span>Polymarket</span><b id="pmmini-5m">Searching…</b></div></article>
+ 
  <article class="panel hcard" data-card="15m"><div class="hhead"><span class="eyebrow">15-minute outlook</span><span class="tag">15M</span></div><div class="direction neutral" id="dir-15m">WAITING</div><div class="strength" id="score-15m">Collecting market data…</div><div class="meter" id="meter-15m"><i style="width:0%"></i></div><div class="rowline"><span>Target / reference</span><b id="target-15m">—</b></div><div class="rowline"><span>Window closes</span><b id="close-15m">—</b></div><div class="rowline"><span>Polymarket</span><b id="pmmini-15m">Searching…</b></div></article>
  <article class="panel hcard" data-card="1h"><div class="hhead"><span class="eyebrow">1-hour outlook</span><span class="tag">1H</span></div><div class="direction neutral" id="dir-1h">WAITING</div><div class="strength" id="score-1h">Collecting market data…</div><div class="meter" id="meter-1h"><i style="width:0%"></i></div><div class="rowline"><span>Target / reference</span><b id="target-1h">—</b></div><div class="rowline"><span>Window closes</span><b id="close-1h">—</b></div><div class="rowline"><span>Polymarket</span><b id="pmmini-1h">Searching…</b></div></article>
 </section>
 <section class="panel section"><div class="sectionhead"><h2>Live RSI · rolling 15 minutes</h2><span class="pill" id="rsi-live-status">WAITING</span></div><div class="rsi-meta"><span>RSI 7 · 5-minute candles</span><span>Refreshes every 0.5s</span><span>Time divisions: 5m / 10m / 15m</span><span id="rsi-divergence" class="pill">DIVERGENCE: SCANNING</span><span id="reversal-status" class="pill">REVERSAL: SCANNING</span><strong class="rsi-value" id="rsi-live-value">—</strong></div><div class="rsi-chartbox"><canvas id="rsi-chart"></canvas></div><div class="rsi-meta"><span><i class="legenddot" style="background:#65a9ff"></i>RSI</span><span>Dashed guides: 70 overbought · 30 oversold</span></div></section>
 <section class="two section">
  <div class="panel"><div class="sectionhead"><h2>BTC price action</h2><span class="pill">5M ROUND</span></div><div class="small" id="price-chart-reference">Coinbase BTC-USD · Polymarket strike ±$40</div><div class="chartbox"><canvas id="chart"></canvas></div><div class="chartlegend"><span><i class="legenddot" style="background:#20d69a"></i>Price</span><span><i class="legenddot" style="background:#65a9ff"></i>EMA 20</span><span><i class="legenddot" style="background:#f5bf55"></i>Strike</span><span><i class="legenddot" style="background:#20d69a"></i>Strike +$40</span><span><i class="legenddot" style="background:#ff647c"></i>Strike -$40</span></div></div>
- <div class="panel"><div class="sectionhead"><h2>Signal diagnostics</h2><span class="pill" id="signalquality">WARMING UP</span></div><div class="kv">
- <div class="kvitem"><div class="eyebrow">EMA 9 / 21 · 5M</div><div class="metric" id="ema">—</div><div class="small" id="emadetail">—</div></div>
- <div class="kvitem"><div class="eyebrow">MACD</div><div class="metric" id="macd">—</div><div class="small">12 / 26 / 9</div></div>
- <div class="kvitem"><div class="eyebrow">Daily VWAP</div><div class="metric" id="vwap">—</div><div class="small" id="vwapdetail">UTC session · loaded data</div></div>
- <div class="kvitem"><div class="eyebrow">15M EMA 21</div><div class="metric" id="ema15">—</div><div class="small" id="ema15detail">Higher-timeframe filter</div></div>
- <div class="kvitem"><div class="eyebrow">Bollinger · 20 / 2</div><div class="metric" id="bb">—</div><div class="small" id="bbdetail">5-minute bands</div></div>
- <div class="kvitem"><div class="eyebrow">Volume delta</div><div class="metric" id="vdelta">—</div><div class="small" id="vddetail">Taker buy vs sell volume</div></div>
- <div class="kvitem"><div class="eyebrow">Momentum</div><div class="metric" id="momentum">—</div><div class="small">1m & 5m return</div></div>
- </div><div class="notice" id="explain">Signal explanations will appear when enough candle data is available. A model score is not a calibrated probability.</div></div>
+ <div class="col" style="gap:10px"><article class="panel hcard selected" data-card="5m"><div class="hhead"><span class="eyebrow">5-minute outlook</span><span class="tag">5M</span></div><div class="direction neutral" id="dir-5m">WAITING</div><div class="strength" id="score-5m">Collecting market data…</div><div class="meter" id="meter-5m"><i style="width:0%"></i></div><div class="rowline"><span>Polymarket official strike</span><b id="target-5m">—</b></div><div class="rowline"><span>Time remaining</span><b id="countdown-5m">05:00</b></div><div class="rowline"><span>Window closes</span><b id="close-5m">—</b></div><div class="rowline"><span>Polymarket</span><b id="pmmini-5m">Searching…</b></div></article>
 <div class="panel section" id="prediction-edge">
  <div class="sectionhead"><h2>Prediction edge · live order flow</h2><span class="pill warn" id="edge-quality">WARMING UP</span></div>
  <div class="kv">
@@ -50,7 +42,7 @@
   <div class="kvitem"><div class="eyebrow">Order-flow confluence</div><div class="metric" id="edge-score">—</div><div class="small" id="edge-direction">Waiting for live feeds</div></div>
  </div><div class="small" id="edge-detail" style="margin-top:10px">This is a directional pressure score, not a win probability. Inputs require fresh order-book and trade data.</div>
 </div>
-
+ </div>
 </section>
 <section class="panel section" id="first-touch-engine">
  <div class="sectionhead"><h2>$40 First-Touch Backtest · BTC 5M</h2><span class="pill warn" id="ft-status">STARTING</span></div>
@@ -245,9 +237,7 @@ function render(){
  $('ema15').textContent=fmt(m.e15);$('ema15detail').textContent=price>m.e15?'Price above · bullish':'Price below · bearish';
  $('bb').textContent=fmt(m.lower)+' / '+fmt(m.upper);$('bbdetail').textContent='Mid '+fmt(m.bbmid);
  $('momentum').textContent=fmtPct(m.mom1)+' / '+fmtPct(m.mom5);
- $('signalquality').textContent=m.quality+' DATA';$('signalquality').className='pill '+(m.quality==='GOOD'?'good':'warn');
- $('explain').textContent='Main inputs: '+(signalFor('5m',m)?.parts.slice(0,5).join(' · ')||'calculating')+'. Scores are heuristic and not calibrated probabilities.';
- } else {$('signalquality').textContent='WARMING UP'}
+ }
  for(const [h,ms] of Object.entries(horizons)){
  const sig=signalFor(h,m);
  if(sig){
@@ -260,6 +250,7 @@ function render(){
  }
  $('target-'+h).textContent=h==='5m'?(polymarketStrike!==null&&polymarketStrikeWindow===boundary(Date.now(),300000)/1000?'$'+fmt(polymarketStrike):'Awaiting Polymarket strike'):'$'+fmt(price);
  $('close-'+h).textContent=fmtTime(nextBoundary(Date.now(),ms));
+ if(h==='5m'){const left=Math.max(0,nextBoundary(Date.now(),ms)-Date.now());$('countdown-5m').textContent=String(Math.floor(left/60000)).padStart(2,'0')+':'+String(Math.floor(left%60000/1000)).padStart(2,'0');}
  }
  renderEdge();renderMarkets();renderLog();drawChart();
 }

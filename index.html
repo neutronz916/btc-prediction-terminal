@@ -216,29 +216,48 @@ function renderLog(){
  const list=predictions.slice(0,14);$('log').innerHTML=list.length?list.map(p=>`<div class="logrow"><span class="small">${p.h.toUpperCase()}</span><div><b class="${p.dir==='UP'?'positive':p.dir==='DOWN'?'negative':'neutral'}">${p.dir}</b> · $${fmt(p.entry)}<div class="small">${fmtDate(p.start)}${p.late?' · late start':''}</div></div><span>${p.resolved?(p.correct?'<b class="positive">Correct</b>':'<b class="negative">Miss</b>'):'<span class="pill">OPEN</span>'}</span></div>`).join(''):'<div class="small">No locked predictions yet.</div>';
 }
 async function discoverMarkets(){
- $('pmupdated').textContent='Searching…';
+ $('pmupdated').textContent='Searching current BTC rounds…';
  try{
- let events=await getJson('https://gamma-api.polymarket.com/events?active=true&closed=false&limit=100&title_contains=Bitcoin');
- if(!Array.isArray(events)||!events.length)events=await getJson('https://gamma-api.polymarket.com/events?active=true&closed=false&limit=100&title_contains=BTC');
- const all=[];for(const ev of events||[]){for(const mk of ev.markets||[]){all.push({...mk,_event:ev})}}
- const now=Date.now(),found={};
- for(const h of Object.keys(horizons)){
- const ms=horizons[h],target=h==='5m'?5:h==='15m'?15:60;
- const candidates=all.filter(mk=>{
- const text=((mk.question||'')+' '+(mk.groupItemTitle||'')+' '+(mk._event?.title||'')+' '+(mk.description||'')).toLowerCase();
- const btc=/bitcoin|\bbtc\b/.test(text),updown=/up or down|higher or lower|above or below|price.*(up|down)|(up|down).*price/.test(text);
- const end=new Date(mk.endDate||mk.endDateIso||mk._event?.endDate||0).getTime();
- const start=new Date(mk.startDate||mk._event?.startDate||0).getTime();
- const dur=(end-start)/60000;
- const horizonText=h==='1h'?/(1\s*hour|60\s*min|1h\b)/.test(text):new RegExp('(?:'+target+'\\s*min|'+target+'m\\b|'+target+'-minute)').test(text);
- const durationOk=Number.isFinite(dur)&&dur>target*.65&&dur<target*1.4;
- const nearEnd=end>now-30000&&end<now+ms*1.6;
- return btc&&updown&&horizonText&&(durationOk||(!start&&nearEnd))&&nearEnd&&mk.active!==false&&!mk.closed;
- }).sort((a,b)=>(+b.liquidity||0)-(+a.liquidity||0));
- if(candidates.length)found[h]=candidates[0];
+  const now=Date.now(),found={};
+  // 5-minute crypto markets have deterministic UTC-window slugs. Query the exact active
+  // event instead of relying on broad title searches that can omit these short markets.
+  const slot=Math.floor(now/300000)*300;
+  const slug='btc-updown-5m-'+slot;
+  let evs=await getJson('https://gamma-api.polymarket.com/events?slug='+encodeURIComponent(slug),7000);
+  let ev=Array.isArray(evs)?evs[0]:null;
+  if(!ev){
+   try{ev=await getJson('https://gamma-api.polymarket.com/events/slug/'+encodeURIComponent(slug),7000)}catch(_){}
+  }
+  if(ev){
+   const mk=(ev.markets||[]).find(x=>x.active!==false&&!x.closed)||(ev.markets||[])[0];
+   if(mk&&mk.active!==false&&!mk.closed)found['5m']={...mk,_event:ev,_eventSlug:slug};
+  }
+  // Keep broad Gamma discovery for longer horizons; it is not used for the exact 5m round.
+  let events=await getJson('https://gamma-api.polymarket.com/events?active=true&closed=false&limit=100&title_contains=Bitcoin',7000);
+  if(!Array.isArray(events)||!events.length)events=await getJson('https://gamma-api.polymarket.com/events?active=true&closed=false&limit=100&title_contains=BTC',7000);
+  const all=[];for(const item of events||[]){for(const mk of item.markets||[])all.push({...mk,_event:item})}
+  for(const horizon of ['15m','1h']){
+   const ms=horizons[horizon],target=horizon==='15m'?15:60;
+   const candidates=all.filter(mk=>{
+    const text=((mk.question||'')+' '+(mk.groupItemTitle||'')+' '+(mk._event?.title||'')+' '+(mk.description||'')).toLowerCase();
+    const btc=/bitcoin|\\bbtc\\b/.test(text),updown=/up or down|higher or lower|above or below|price.*(up|down)|(up|down).*price/.test(text);
+    const finish=new Date(mk.endDate||mk.endDateIso||mk._event?.endDate||0).getTime();
+    const begin=new Date(mk.eventStartTime||mk.startDate||mk._event?.eventStartTime||mk._event?.startDate||0).getTime();
+    const dur=(finish-begin)/60000;
+    const horizonText=horizon==='1h'?/(1\\s*hour|60\\s*min|1h\\b)/.test(text):/(15\\s*min|15m\\b|15-minute)/.test(text);
+    const durationOk=Number.isFinite(dur)&&dur>target*.65&&dur<target*1.4;
+    const nearEnd=finish>now-30000&&finish<now+ms*1.6;
+    return btc&&updown&&horizonText&&durationOk&&nearEnd&&mk.active!==false&&!mk.closed;
+   }).sort((a,b)=>(+b.liquidity||0)-(+a.liquidity||0));
+   if(candidates.length)found[horizon]=candidates[0];
+  }
+  marketMatches=found;
+  await refreshMarketPrices();
+  $('pmupdated').textContent='Checked '+fmtTime(Date.now())+' · '+(found['5m']?'5m round found':'5m round not indexed yet');
+ }catch(e){
+  $('pmupdated').textContent='Polymarket lookup failed · retrying';
+  console.warn('Polymarket discovery',e);
  }
- marketMatches=found;await refreshMarketPrices();$('pmupdated').textContent='Checked '+fmtTime(Date.now());
- }catch(e){$('pmupdated').textContent='Market discovery unavailable';console.warn('Polymarket',e)}
  renderMarkets();
 }
 async function refreshMarketPrices(){

@@ -138,6 +138,34 @@ async function refreshCoinbaseRest(){
  }
 }
 
+window.addEventListener('btc-terminal-market-rest',event=>{
+ try{
+  const d=event.detail||{},now=Date.now();
+  if(Array.isArray(d.candles)&&d.candles.length){
+   candles=d.candles.slice(-1200);
+  }
+  if(d.ticker){
+   const t=d.ticker;
+   if(Number.isFinite(+t.lastPrice))binancePrice=+t.lastPrice;
+   if(Number.isFinite(+t.priceChangePercent))dayChange=+t.priceChangePercent;
+   if(Number.isFinite(+t.volume))volume=+t.volume;
+  }
+  if(d.depth&&Array.isArray(d.depth.bids)&&Array.isArray(d.depth.asks)){
+   bids=d.depth.bids.slice(0,5).map(x=>[+x[0],+x[1]]);
+   asks=d.depth.asks.slice(0,5).map(x=>[+x[0],+x[1]]);
+   bookAt=now;bookSource=d.depth.source||'REST';
+  }
+  if(Array.isArray(d.trades))for(const t of d.trades){
+   const time=Number(t.time),p=Number(t.price),q=Number(t.qty);
+   if(Number.isFinite(time)&&Number.isFinite(p)&&Number.isFinite(q)&&q>0){
+    tradeFlow.push({t:time,notional:p*q*(t.isBuyerMaker?-1:1)});
+   }
+  }
+  while(tradeFlow.length&&tradeFlow[0].t<now-300000)tradeFlow.shift();
+  lastBinanceRest=now;
+  render();drawChart();drawRsiChart();renderFeedStatus();
+ }catch(error){console.error('REST market-data handoff failed',error)}
+});
 function renderFeedStatus(){
  const now=Date.now(),cbFresh=coinbaseTick>0&&now-coinbaseTick<15000;
  const bnWsFresh=binanceWsUp&&lastBinanceMessage>0&&now-lastBinanceMessage<15000;

@@ -88,8 +88,8 @@ function recalculateTouch(r){
 function detectLiveTouch(r,p,t){
  if(r.signal||!r.strikeVerified||!Number.isFinite(r.base)||!Number.isFinite(p)||t<r.start||t>r.end)return;
  const up=r.base+STEP,down=r.base-STEP;
- if(p>=up){r.signal='UP';r.touchPrice=p;r.touchTime=t;r.touchLagMs=t-r.start;r.status='FIRST TOUCH UP';save()}
- else if(p<=down){r.signal='DOWN';r.touchPrice=p;r.touchTime=t;r.touchLagMs=t-r.start;r.status='FIRST TOUCH DOWN';save()}
+ if(p>=up){r.signal='UP';r.touchPrice=p;r.touchTime=t;r.touchLagMs=t-r.start;r.status='FIRST TOUCH UP';r.detectedAt=Date.now();r.detectionLatencyMs=Math.max(0,r.detectedAt-t);save()}
+ else if(p<=down){r.signal='DOWN';r.touchPrice=p;r.touchTime=t;r.touchLagMs=t-r.start;r.status='FIRST TOUCH DOWN';r.detectedAt=Date.now();r.detectionLatencyMs=Math.max(0,r.detectedAt-t);save()}
 }
 async function resolve(r){
  if(r.settled||Date.now()<r.end+SETTLE_WAIT)return;
@@ -130,12 +130,33 @@ $('ft-live-price-time').textContent=Number.isFinite(spot)?'Coinbase BTC-USD · '
 $('ft-up-target').textContent=money(active.upTarget);$('ft-down-target').textContent=money(active.downTarget);
 $('ft-up-gap').textContent=Number.isFinite(spot)&&Number.isFinite(active.upTarget)?money(Math.max(0,active.upTarget-spot))+' to go':'Waiting for strike';$('ft-down-gap').textContent=Number.isFinite(spot)&&Number.isFinite(active.downTarget)?money(Math.max(0,spot-active.downTarget))+' to go':'Waiting for strike';
 $('ft-signal').textContent=active.signal||(now>=active.end?'PROVISIONAL · VERIFYING':'WATCHING');$('ft-signal').className='metric '+(active.signal==='UP'?'positive':active.signal==='DOWN'?'negative':'');
-$('ft-touch-time').textContent=active.touchTime?'Touched '+time(active.touchTime)+' at '+money(active.touchPrice):active.base===null?'Waiting for official strike · attempt '+(active.strikeAttempts||0)+' · '+(active.nextStrikeRetryAt?'retry in '+Math.max(1,Math.ceil((active.nextStrikeRetryAt-now)/1000))+'s':'connecting')+' · '+(active.strikeError||'checking Polymarket'):active.strikeProvisional?'Provisional reference · retrying for confirmed Chainlink strike':'Waiting for either $40 target';
+$('ft-touch-time').textContent=active.touchTime?'Touched '+time(active.touchTime)+' at '+money(active.touchPrice)+(Number.isFinite(active.detectionLatencyMs)?' · detected in '+active.detectionLatencyMs+'ms':''):active.base===null?'Waiting for official strike · attempt '+(active.strikeAttempts||0)+' · '+(active.nextStrikeRetryAt?'retry in '+Math.max(1,Math.ceil((active.nextStrikeRetryAt-now)/1000))+'s':'connecting')+' · '+(active.strikeError||'checking Polymarket'):active.strikeProvisional?'Provisional reference · retrying for confirmed Chainlink strike':'Waiting for either $40 target';
 $('ft-winner').textContent=active.winner||'PENDING';$('ft-winner').className='metric '+(active.winner==='UP'?'positive':active.winner==='DOWN'?'negative':'');$('ft-market').textContent=(active.question||active.slug)+' · '+(active.referenceSource||('Waiting for official strike · attempt '+(active.strikeAttempts||0)+' · '+(active.strikeError||'retry scheduled')))+(active.trackingGap?' · tracking gap; round excluded from accuracy':'');
 const done=rounds.filter(r=>r.settled&&r.signal&&r.referenceSource&&r.strikeVerified&&!r.late&&!r.trackingGap),wins=done.filter(r=>r.correct).length,loss=done.length-wins;
 $('ft-resolved').textContent=done.length;$('ft-accuracy').textContent=done.length?(wins/done.length*100).toFixed(1)+'%':'—';$('ft-record').textContent=wins+' correct · '+loss+' incorrect';$('ft-count').textContent=rounds.length+' captured';
 status(active.settled?'ROUND VERIFIED':now>=active.end&&!active.finalized?'VERIFYING · 65S':active.signal?'FIRST TOUCH '+active.signal:(!Number.isFinite(active.base)||!active.strikeVerified)?'STRIKE · '+(active.strikeProvisional?'PROVISIONAL · RETRY ':'RETRY ')+(active.strikeAttempts||0):now>=active.end?'ROUND ENDED · NO TOUCH':'LIVE · COLLECTING',active.settled?'good':now>=active.end&&!active.finalized?'warn':active.signal==='UP'?'good':active.signal==='DOWN'?'bad':'warn');
 $('ft-history').innerHTML=rounds.slice(0,12).map(r=>'<div class="logrow"><span class="small">'+date(r.start)+'</span><div><b class="'+(r.signal==='UP'?'positive':r.signal==='DOWN'?'negative':'neutral')+'">'+(r.signal||'NO TOUCH')+'</b> · '+money(r.base)+' → '+(r.touchPrice?money(r.touchPrice):'—')+'<div class="small">'+(r.question||r.slug)+(r.late?' · late baseline':'')+'</div></div><span>'+(r.settled?'<b class="'+(r.correct?'positive':'negative')+'">'+r.winner+' · '+(r.correct?'WIN':'LOSS')+'</b>':'<span class="pill">PENDING</span>')+'</span></div>').join('')||'<div class="small">No rounds captured yet.</div>';
 }
+function onPriceTick(price,tick){
+ const now=Number.isFinite(tick)?tick:Date.now();
+ const s=slot(now);
+ if(!active||active.key!==String(s)){
+  active=rounds.find(r=>r.key===String(s))||null;
+  if(!active){
+   active=makeRound(s,price,now);rounds.unshift(active);rounds=rounds.slice(0,1000);save();
+   attach(active);
+  }
+ }
+ recordSample(active,price,now);
+ const before=active.signal;
+ detectLiveTouch(active,price,now);
+ if(!before&&active.signal){
+  active.detectedAt=Date.now();
+  active.detectionLatencyMs=Math.max(0,active.detectedAt-now);
+  save();
+ }
+ render();
+}
+window.__btcTerminalOnPrice=onPriceTick;
 setInterval(render,250);render();
 })();

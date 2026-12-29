@@ -653,7 +653,6 @@ window.addEventListener('resize',()=>{drawChart();drawRsiChart()});
  initCandles().then(()=>{refreshAll();drawChart();drawRsiChart()}).catch(e=>console.error('Candle history init failed',e));
  refreshBook();refreshPolymarketStrike();discoverMarkets();
 })();
-})();
 </script><script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(()=>{}));

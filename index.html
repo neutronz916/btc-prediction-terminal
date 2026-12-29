@@ -70,7 +70,7 @@
 const $=id=>document.getElementById(id), fmt=n=>Number.isFinite(n)?n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}):'—';
 const fmtPct=n=>Number.isFinite(n)?(n>=0?'+':'')+n.toFixed(2)+'%':'—';
 const horizons={'5m':300000,'15m':900000,'1h':3600000};
-let price=null,coinbasePrice=null,binancePrice=null,dayChange=null,volume=null,lastTick=0,coinbaseTick=0,candles=[], bids=[], asks=[], bookAt=0, ws=null, coinbaseWs=null, wsRetry=1000, marketMatches={}, model={}, lastUi=0, lastPm=0, predictions=loadLog();
+let price=null,coinbasePrice=null,binancePrice=null,dayChange=null,volume=null,lastTick=0,coinbaseTick=0,candles=[], bids=[], asks=[], bookAt=0, ws=null, coinbaseWs=null, wsRetry=1000, marketMatches={}, model={}, lastUi=0, lastPm=0, predictions=loadLog(),polymarketStrike=null,polymarketStrikeWindow=0,strikeFetchBusy=false;
 const rsiHistory=[]; const divergenceMarkers=[]; const RSI_WINDOW=15*60*1000, RSI_SAMPLE_MS=500;
 function loadLog(){try{return JSON.parse(localStorage.getItem('btcpt-log')||'[]')}catch{return[]}}
 function saveLog(){try{localStorage.setItem('btcpt-log',JSON.stringify(predictions.slice(-500)))}catch{}}
@@ -150,12 +150,982 @@ function render(){
  const sig=signalFor(h,m);if(sig){const d=$('dir-'+h);d.textContent=sig.dir;d.className='direction '+(sig.dir==='UP'?'positive':sig.dir==='DOWN'?'negative':'neutral');
  $('score-'+h).textContent='Model strength '+sig.strength+'/100 · '+sig.quality.toLowerCase()+' data';
  $('meter-'+h).className='meter '+(sig.dir==='UP'?'up':sig.dir==='DOWN'?'down':'');$('meter-'+h).firstElementChild.style.width=sig.strength+'%';
- $('target-'+h).textContent='$'+fmt(price);$('close-'+h).textContent=fmtTime(nextBoundary(Date.now(),ms));
+ $('target-'+h).textContent=h==='5m'?(polymarketStrike!==null&&polymarketStrikeWindow===boundary(Date.now(),300000)/1000?'
  }else{$('dir-'+h).textContent='WAITING';$('score-'+h).textContent='Need more candle data'}}
  renderMarkets();renderLog();drawChart();
 }
 function nextBoundary(now,ms){return (Math.floor(now/ms)+1)*ms}
 function boundary(now,ms){return Math.floor(now/ms)*ms}
+async function refreshPolymarketStrike(){
+ const start=boundary(Date.now(),300000),windowKey=start/1000;
+ if(strikeFetchBusy||polymarketStrikeWindow===windowKey&&polymarketStrike!==null)return;
+ strikeFetchBusy=true;
+ try{
+  const iso=t=>new Date(t).toISOString().replace('.000Z','Z');
+  const url='https://polymarket.com/api/crypto/crypto-price?'+new URLSearchParams({symbol:'BTC',eventStartTime:iso(start),variant:'fiveminute',endDate:iso(start+300000)});
+  const data=await getJson(url,7000),v=Number(data.openPrice);
+  if(Number.isFinite(v)&&v>0){polymarketStrike=v;polymarketStrikeWindow=windowKey;}
+ }catch(e){console.warn('Polymarket reference price unavailable',e)}
+ finally{strikeFetchBusy=false}
+ const el=$('target-5m');
+ if(el)el.textContent=polymarketStrike!==null&&polymarketStrikeWindow===windowKey?'
+function lockAndResolve(){
+ if(!coinbasePrice)return;const now=Date.now();
+ for(const [h,ms] of Object.entries(horizons)){
+ const b=boundary(now,ms),key=h+':'+b;
+ if(!predictions.some(p=>p.key===key)){
+ const sig=signalFor(h,calc());if(sig){predictions.unshift({key,h,start:b,end:b+ms,created:now,entry:coinbasePrice,dir:sig.dir,score:sig.score,strength:sig.strength,quality:sig.quality,resolved:false,late:now-b>5000});saveLog()}
+ }
+ for(const p of predictions){if(p.h===h&&!p.resolved&&now>=p.end){p.exit=coinbasePrice;p.resolved=true;p.actual=coinbasePrice>p.entry?'UP':coinbasePrice<p.entry?'DOWN':'FLAT';p.correct=p.dir==='NEUTRAL'?p.actual==='FLAT':p.dir===p.actual; p.resolvedAt=now;saveLog()}}
+ }
+}
+function renderLog(){
+ $('logcount').textContent=predictions.length+' tracked';
+ const list=predictions.slice(0,14);$('log').innerHTML=list.length?list.map(p=>`<div class="logrow"><span class="small">${p.h.toUpperCase()}</span><div><b class="${p.dir==='UP'?'positive':p.dir==='DOWN'?'negative':'neutral'}">${p.dir}</b> · $${fmt(p.entry)}<div class="small">${fmtDate(p.start)}${p.late?' · late start':''}</div></div><span>${p.resolved?(p.correct?'<b class="positive">Correct</b>':'<b class="negative">Miss</b>'):'<span class="pill">OPEN</span>'}</span></div>`).join(''):'<div class="small">No locked predictions yet.</div>';
+}
+async function discoverMarkets(){
+ $('pmupdated').textContent='Searching…';
+ try{
+ let events=await getJson('https://gamma-api.polymarket.com/events?active=true&closed=false&limit=100&title_contains=Bitcoin');
+ if(!Array.isArray(events)||!events.length)events=await getJson('https://gamma-api.polymarket.com/events?active=true&closed=false&limit=100&title_contains=BTC');
+ const all=[];for(const ev of events||[]){for(const mk of ev.markets||[]){all.push({...mk,_event:ev})}}
+ const now=Date.now(),found={};
+ for(const h of Object.keys(horizons)){
+ const ms=horizons[h],target=h==='5m'?5:h==='15m'?15:60;
+ const candidates=all.filter(mk=>{
+ const text=((mk.question||'')+' '+(mk.groupItemTitle||'')+' '+(mk._event?.title||'')+' '+(mk.description||'')).toLowerCase();
+ const btc=/bitcoin|\bbtc\b/.test(text),updown=/up or down|higher or lower|above or below|price.*(up|down)|(up|down).*price/.test(text);
+ const end=new Date(mk.endDate||mk.endDateIso||mk._event?.endDate||0).getTime();
+ const start=new Date(mk.startDate||mk._event?.startDate||0).getTime();
+ const dur=(end-start)/60000;
+ const horizonText=h==='1h'?/(1\s*hour|60\s*min|1h\b)/.test(text):new RegExp('(?:'+target+'\\s*min|'+target+'m\\b|'+target+'-minute)').test(text);
+ const durationOk=Number.isFinite(dur)&&dur>target*.65&&dur<target*1.4;
+ const nearEnd=end>now-30000&&end<now+ms*1.6;
+ return btc&&updown&&horizonText&&(durationOk||(!start&&nearEnd))&&nearEnd&&mk.active!==false&&!mk.closed;
+ }).sort((a,b)=>(+b.liquidity||0)-(+a.liquidity||0));
+ if(candidates.length)found[h]=candidates[0];
+ }
+ marketMatches=found;await refreshMarketPrices();$('pmupdated').textContent='Checked '+fmtTime(Date.now());
+ }catch(e){$('pmupdated').textContent='Market discovery unavailable';console.warn('Polymarket',e)}
+ renderMarkets();
+}
+async function refreshMarketPrices(){
+ for(const [h,mk] of Object.entries(marketMatches)){
+ try{
+ let outcomes=Array.isArray(mk.outcomes)?mk.outcomes:JSON.parse(mk.outcomes||'[]');
+ let ids=Array.isArray(mk.clobTokenIds)?mk.clobTokenIds:JSON.parse(mk.clobTokenIds||'[]');
+ let upIndex=outcomes.findIndex(x=>/up|yes|higher/.test(String(x).toLowerCase())),dnIndex=outcomes.findIndex(x=>/down|no|lower/.test(String(x).toLowerCase()));
+ if(upIndex<0||dnIndex<0||!ids[upIndex]||!ids[dnIndex])continue;
+ const [u,d]=await Promise.all([getJson('https://clob.polymarket.com/midpoint?token_id='+encodeURIComponent(ids[upIndex])),getJson('https://clob.polymarket.com/midpoint?token_id='+encodeURIComponent(ids[dnIndex]))]);
+ mk._up=+u.mid;mk._down=+d.mid;mk._time=Date.now();mk._slug=mk._event?.slug||mk.slug;
+ }catch(e){mk._error=true}
+ }
+}
+function renderMarkets(){
+ const content=$('pmcontent');let rows='';
+ for(const h of Object.keys(horizons)){
+ const mk=marketMatches[h];if(!mk){rows+=`<div class="marketrow"><div><div class="marketname">${h.toUpperCase()} · No matching live market</div><div class="small">No exact BTC up/down contract found</div></div><span class="pill warn">NO MATCH</span><span class="small">—</span></div>`;$('pmmini-'+h).textContent='No match';continue}
+ const up=mk._up,down=mk._down,sig=signalFor(h,model);const ruleText=String(mk.description||mk._event?.description||'');const source=/chainlink/i.test(ruleText)?(/twap/i.test(ruleText)?'Chainlink BTC/USD 60s TWAP':'Chainlink BTC/USD'):/coinbase/i.test(ruleText)?'Coinbase BTC-USD':/binance/i.test(ruleText)?'Binance BTC/USDT':'Check contract rules';
+ const align=!sig||!Number.isFinite(up)?'INSUFFICIENT':(sig.dir==='UP'&&up>=.55)||(sig.dir==='DOWN'&&up<=.45)||(sig.dir==='NEUTRAL'&&up>.45&&up<.55)?'ALIGNED':'DISAGREEMENT';
+ rows+=`<div class="marketrow"><div><div class="marketname">${h.toUpperCase()} · ${esc(mk.question||mk._event?.title||'BTC market')}</div><div class="small">Settlement: ${esc(source)} · ${mk._time?'Odds updated '+fmtTime(mk._time):'Price unavailable'} · <a target="_blank" rel="noopener" href="https://polymarket.com/event/${encodeURIComponent(mk._slug||'')}">Open market ↗</a></div><div class="small">Model: ${sig?sig.dir+' · strength '+sig.strength+'/100':'insufficient data'} · ${align==='INSUFFICIENT'?'No comparison':align==='ALIGNED'?'Direction broadly aligned':'Direction differs from market odds'}</div></div><div><div class="odds uptext">${Number.isFinite(up)?pct(up):'—'}</div><div class="small">UP</div></div><div><div class="odds downtext">${Number.isFinite(down)?pct(down):'—'}</div><div class="small">DOWN</div><span class="pill ${align==='ALIGNED'?'good':align==='DISAGREEMENT'?'warn':''}">${align}</span></div></div>`;
+ $('pmmini-'+h).textContent=Number.isFinite(up)?'UP '+pct(up):'Price unavailable';
+ }
+ content.innerHTML=rows||'<div class="small">No active Polymarket BTC markets found.</div>';
+}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function sampleLiveRsi(){
+ const bars=aggregate(5),closes=bars.map(c=>c.c);
+ if(!closes.length||!Number.isFinite(coinbasePrice))return;
+ closes[closes.length-1]=coinbasePrice;
+ const value=rsi(closes,7),now=Date.now();if(value===null)return;
+ rsiHistory.push({t:now,v:value,p:coinbasePrice});while(rsiHistory.length&&rsiHistory[0].t<now-RSI_WINDOW)rsiHistory.shift();
+ $('rsi-live-value').textContent=value.toFixed(1);
+ $('rsi-live-status').textContent=value>=70?'OVERBOUGHT':value<=30?'OVERSOLD':'NEUTRAL';
+ $('rsi-live-status').className='pill '+(value>=70?'bad':value<=30?'good':'');drawRsiChart();
+}
+function detectRsiDivergence(pts){
+ const radius=12,minGap=30000,lows=[],highs=[];
+ for(let i=radius;i<pts.length-radius;i++){
+  const p=pts[i],near=pts.slice(i-radius,i+radius+1);
+  if(!Number.isFinite(p.p)||!Number.isFinite(p.v))continue;
+  if(near.every(q=>p.p<=q.p)&&near.some(q=>p.p<q.p))lows.push(p);
+  if(near.every(q=>p.p>=q.p)&&near.some(q=>p.p>q.p))highs.push(p);
+ }
+ const spaced=arr=>arr.filter((p,i)=>i===0||p.t-arr[i-1].t>=minGap);
+ const lo=spaced(lows),hi=spaced(highs),a=lo.at(-2),b=lo.at(-1),c=hi.at(-2),d=hi.at(-1);
+ const bull=a&&b&&b.p<a.p*.9997&&b.v>a.v+2.5;
+ const bear=c&&d&&d.p>c.p*1.0003&&d.v<c.v-2.5;
+ if(bull&&(!bear||b.t>d.t))return {type:'bullish',point:b,label:'↑ BULLISH DIVERGENCE'};
+ if(bear)return {type:'bearish',point:d,label:'↓ BEARISH DIVERGENCE'};
+ return null;
+}
+let reversalSetup=null;
+function startReversalSetup(marker,pts){
+ const prior=pts.filter(p=>p.t<marker.t&&p.t>=marker.t-90000);
+ if(prior.length<4)return;
+ const trigger=marker.type==='bullish'?Math.max(...prior.map(p=>p.p)):Math.min(...prior.map(p=>p.p));
+ reversalSetup={type:marker.type,t:marker.t,divergencePrice:marker.p,trigger,status:'potential'};
+}
+function updateReversalSetup(pts){
+ if(!reversalSetup)return;
+ const after=pts.filter(p=>p.t>reversalSetup.t);
+ if(!after.length)return;
+ const latest=after[after.length-1].p,s=reversalSetup;
+ if(s.type==='bullish'){
+  if(latest<s.divergencePrice*.9995)s.status='failed';
+  else if(latest>s.trigger*1.0002)s.status='confirmed';
+ }else{
+  if(latest>s.divergencePrice*1.0005)s.status='failed';
+  else if(latest<s.trigger*.9998)s.status='confirmed';
+ }
+}
+function renderReversalStatus(){
+ const el=$('reversal-status');if(!el)return;
+ if(!reversalSetup){el.textContent='REVERSAL: WAITING';el.className='pill';return}
+ const s=reversalSetup,dir=s.type==='bullish'?'BULLISH':'BEARISH';
+ el.textContent=s.status==='potential'?'POTENTIAL '+dir+' · WAITING FOR BREAK':s.status==='confirmed'?'CONFIRMED '+dir+' REVERSAL':'FAILED '+dir+' REVERSAL';
+ el.className='pill '+(s.status==='confirmed'?'good':s.status==='failed'?'bad':'warn');
+}
+function drawRsiChart(){
+ const c=$('rsi-chart');if(!c)return;const ctx=c.getContext('2d'),rect=c.getBoundingClientRect(),dpr=window.devicePixelRatio||1,w=Math.max(10,rect.width),h=Math.max(10,rect.height);
+ if(c.width!==Math.floor(w*dpr)||c.height!==Math.floor(h*dpr)){c.width=Math.floor(w*dpr);c.height=Math.floor(h*dpr)}
+ ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
+ const now=Date.now(),start=now-RSI_WINDOW,left=34,right=w-10,top=12,bottom=h-25,pw=right-left,ph=bottom-top,yy=v=>bottom-v/100*ph,xx=t=>left+(t-start)/RSI_WINDOW*pw;
+ ctx.font='10px system-ui';ctx.fillStyle='#8da0b8';ctx.strokeStyle='#26364a';ctx.lineWidth=1;
+ [0,30,50,70,100].forEach(v=>{const y=yy(v);ctx.beginPath();ctx.moveTo(left,y);ctx.lineTo(right,y);ctx.stroke();ctx.fillText(String(v),5,y+3)});
+ [0,5,10,15].forEach(m=>{const x=left+m/15*pw;ctx.setLineDash([3,4]);ctx.strokeStyle='#31445b';ctx.beginPath();ctx.moveTo(x,top);ctx.lineTo(x,bottom);ctx.stroke();ctx.setLineDash([]);ctx.fillStyle='#8da0b8';ctx.fillText(m===15?'now':(15-m)+'m',Math.min(right-19,Math.max(left,x-8)),h-7)});
+ [30,70].forEach(v=>{ctx.setLineDash([5,4]);ctx.strokeStyle=v===70?'#ff647c':'#20d69a';ctx.beginPath();ctx.moveTo(left,yy(v));ctx.lineTo(right,yy(v));ctx.stroke();ctx.setLineDash([])});
+ const pts=rsiHistory.filter(p=>p.t>=start);if(pts.length){ctx.strokeStyle='#65a9ff';ctx.lineWidth=2;ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(xx(p.t),yy(p.v)):ctx.moveTo(xx(p.t),yy(p.v)));ctx.stroke();const p=pts[pts.length-1];ctx.fillStyle='#65a9ff';ctx.beginPath();ctx.arc(xx(p.t),yy(p.v),3,0,Math.PI*2);ctx.fill();
+ const div=detectRsiDivergence(pts),badge=$('rsi-divergence');
+ if(div&&!divergenceMarkers.some(m=>m.type===div.type&&m.t===div.point.t)){
+  const marker={type:div.type,t:div.point.t,v:div.point.v,p:div.point.p,label:div.label};
+  divergenceMarkers.push(marker);
+  startReversalSetup(marker,pts);
+ }
+ // Keep each signal pinned to its original RSI sample until that sample leaves the rolling 15-minute window.
+ for(let i=divergenceMarkers.length-1;i>=0;i--)if(divergenceMarkers[i].t<start)divergenceMarkers.splice(i,1);
+ if(reversalSetup&&reversalSetup.t<start)reversalSetup=null;
+ updateReversalSetup(pts);
+ renderReversalStatus();
+ divergenceMarkers.forEach(marker=>{
+  const dx=xx(marker.t),dy=yy(marker.v),bull=marker.type==='bullish';
+  ctx.fillStyle=bull?'#20d69a':'#ff647c';ctx.font='bold 15px system-ui';ctx.textAlign='center';
+  ctx.fillText(bull?'↑':'↓',dx,Math.max(top+15,Math.min(bottom-7,dy+(bull?18:-8))));
+  ctx.font='bold 10px system-ui';ctx.textAlign=dx>right-105?'right':'left';
+  ctx.fillText(bull?'BULL DIV':'BEAR DIV',dx+(dx>right-105?-7:7),Math.max(top+10,Math.min(bottom-8,dy+(bull?30:-20))));
+ });
+ ctx.textAlign='left';
+ const latest=divergenceMarkers.at(-1);
+ if(latest){badge.textContent=latest.label+(divergenceMarkers.length>1?' · '+divergenceMarkers.length+' on chart':'');badge.className='pill '+(latest.type==='bullish'?'good':'bad')}
+ else{badge.textContent='DIVERGENCE: NONE';badge.className='pill'}
+ }else{ctx.fillStyle='#8da0b8';ctx.fillText('Waiting for live RSI samples…',left+8,top+18);$('rsi-divergence').textContent='DIVERGENCE: SCANNING'}
+}
+function drawChart(){
+ const c=$('chart'),ctx=c.getContext('2d'),rect=c.getBoundingClientRect(),dpr=window.devicePixelRatio||1,w=Math.max(10,rect.width),h=Math.max(10,rect.height);
+ if(c.width!==Math.floor(w*dpr)||c.height!==Math.floor(h*dpr)){c.width=Math.floor(w*dpr);c.height=Math.floor(h*dpr)}
+ ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
+ const arr=candles.slice(-90);if(arr.length<2){ctx.fillStyle='#8da0b8';ctx.font='12px system-ui';ctx.fillText('Waiting for candle history…',12,24);return}
+ const vals=arr.map(x=>x.c),e20s=[];for(let i=0;i<vals.length;i++)e20s.push(ema(vals.slice(0,i+1),Math.min(20,Math.max(2,Math.min(i+1,20)))));
+ let min=Math.min(...arr.map(x=>x.l)),max=Math.max(...arr.map(x=>x.h)),pad=(max-min)*.12||1;min-=pad;max+=pad;
+ const x=i=>8+i*(w-16)/(arr.length-1),y=v=>h-12-(v-min)/(max-min)*(h-24);
+ ctx.strokeStyle='#1e2c3e';ctx.lineWidth=1;for(let i=0;i<4;i++){let yy=12+i*(h-24)/3;ctx.beginPath();ctx.moveTo(0,yy);ctx.lineTo(w,yy);ctx.stroke()}
+ ctx.strokeStyle='#20d69a';ctx.lineWidth=1.8;ctx.beginPath();arr.forEach((a,i)=>{i?ctx.lineTo(x(i),y(a.c)):ctx.moveTo(x(i),y(a.c))});ctx.stroke();
+ ctx.strokeStyle='#65a9ff';ctx.lineWidth=1.3;ctx.beginPath();let started=false;for(let i=0;i<e20s.length;i++){if(e20s[i]===null)continue;started?ctx.lineTo(x(i),y(e20s[i])):ctx.moveTo(x(i),y(e20s[i]));started=true}ctx.stroke();
+ if(price){ctx.fillStyle='#dce9f8';ctx.font='10px system-ui';ctx.fillText('$'+fmt(price),8,12)}
+}
+function refreshAll(){render();lockAndResolve()}
+$('refresh').addEventListener('click',async()=>{await initCandles();await refreshBook();await discoverMarkets();refreshAll()});
+document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));b.classList.add('active');document.querySelectorAll('.hcard').forEach(x=>x.classList.toggle('selected',x.dataset.card===b.dataset.h))}));
+window.addEventListener('resize',()=>{drawChart();drawRsiChart()});
+(async()=>{
+ await initCandles();await refreshBook();connect();connectCoinbase();refreshAll();await refreshPolymarketStrike();await discoverMarkets();
+ setInterval(refreshAll,1000); // UI + prediction evaluation tick; data itself updates on the websocket
+ setInterval(sampleLiveRsi,RSI_SAMPLE_MS); // live RSI chart sample every 500ms
+ setInterval(refreshBook,5000);setInterval(refreshPolymarketStrike,5000);
+ setInterval(discoverMarkets,30000); // conservative public market discovery cadence
+ setInterval(refreshMarketPrices,10000); // CLOB odds cadence, separate from UI redraw
+})();
+})();
+</script><script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+}
+</script>
+<script src="./first-touch.js"></script></body></html>+fmt(polymarketStrike):'Awaiting Polymarket strike';
+}
+
+function lockAndResolve(){
+ if(!coinbasePrice)return;const now=Date.now();
+ for(const [h,ms] of Object.entries(horizons)){
+ const b=boundary(now,ms),key=h+':'+b;
+ if(!predictions.some(p=>p.key===key)){
+ const sig=signalFor(h,calc());if(sig){predictions.unshift({key,h,start:b,end:b+ms,created:now,entry:coinbasePrice,dir:sig.dir,score:sig.score,strength:sig.strength,quality:sig.quality,resolved:false,late:now-b>5000});saveLog()}
+ }
+ for(const p of predictions){if(p.h===h&&!p.resolved&&now>=p.end){p.exit=coinbasePrice;p.resolved=true;p.actual=coinbasePrice>p.entry?'UP':coinbasePrice<p.entry?'DOWN':'FLAT';p.correct=p.dir==='NEUTRAL'?p.actual==='FLAT':p.dir===p.actual; p.resolvedAt=now;saveLog()}}
+ }
+}
+function renderLog(){
+ $('logcount').textContent=predictions.length+' tracked';
+ const list=predictions.slice(0,14);$('log').innerHTML=list.length?list.map(p=>`<div class="logrow"><span class="small">${p.h.toUpperCase()}</span><div><b class="${p.dir==='UP'?'positive':p.dir==='DOWN'?'negative':'neutral'}">${p.dir}</b> · $${fmt(p.entry)}<div class="small">${fmtDate(p.start)}${p.late?' · late start':''}</div></div><span>${p.resolved?(p.correct?'<b class="positive">Correct</b>':'<b class="negative">Miss</b>'):'<span class="pill">OPEN</span>'}</span></div>`).join(''):'<div class="small">No locked predictions yet.</div>';
+}
+async function discoverMarkets(){
+ $('pmupdated').textContent='Searching…';
+ try{
+ let events=await getJson('https://gamma-api.polymarket.com/events?active=true&closed=false&limit=100&title_contains=Bitcoin');
+ if(!Array.isArray(events)||!events.length)events=await getJson('https://gamma-api.polymarket.com/events?active=true&closed=false&limit=100&title_contains=BTC');
+ const all=[];for(const ev of events||[]){for(const mk of ev.markets||[]){all.push({...mk,_event:ev})}}
+ const now=Date.now(),found={};
+ for(const h of Object.keys(horizons)){
+ const ms=horizons[h],target=h==='5m'?5:h==='15m'?15:60;
+ const candidates=all.filter(mk=>{
+ const text=((mk.question||'')+' '+(mk.groupItemTitle||'')+' '+(mk._event?.title||'')+' '+(mk.description||'')).toLowerCase();
+ const btc=/bitcoin|\bbtc\b/.test(text),updown=/up or down|higher or lower|above or below|price.*(up|down)|(up|down).*price/.test(text);
+ const end=new Date(mk.endDate||mk.endDateIso||mk._event?.endDate||0).getTime();
+ const start=new Date(mk.startDate||mk._event?.startDate||0).getTime();
+ const dur=(end-start)/60000;
+ const horizonText=h==='1h'?/(1\s*hour|60\s*min|1h\b)/.test(text):new RegExp('(?:'+target+'\\s*min|'+target+'m\\b|'+target+'-minute)').test(text);
+ const durationOk=Number.isFinite(dur)&&dur>target*.65&&dur<target*1.4;
+ const nearEnd=end>now-30000&&end<now+ms*1.6;
+ return btc&&updown&&horizonText&&(durationOk||(!start&&nearEnd))&&nearEnd&&mk.active!==false&&!mk.closed;
+ }).sort((a,b)=>(+b.liquidity||0)-(+a.liquidity||0));
+ if(candidates.length)found[h]=candidates[0];
+ }
+ marketMatches=found;await refreshMarketPrices();$('pmupdated').textContent='Checked '+fmtTime(Date.now());
+ }catch(e){$('pmupdated').textContent='Market discovery unavailable';console.warn('Polymarket',e)}
+ renderMarkets();
+}
+async function refreshMarketPrices(){
+ for(const [h,mk] of Object.entries(marketMatches)){
+ try{
+ let outcomes=Array.isArray(mk.outcomes)?mk.outcomes:JSON.parse(mk.outcomes||'[]');
+ let ids=Array.isArray(mk.clobTokenIds)?mk.clobTokenIds:JSON.parse(mk.clobTokenIds||'[]');
+ let upIndex=outcomes.findIndex(x=>/up|yes|higher/.test(String(x).toLowerCase())),dnIndex=outcomes.findIndex(x=>/down|no|lower/.test(String(x).toLowerCase()));
+ if(upIndex<0||dnIndex<0||!ids[upIndex]||!ids[dnIndex])continue;
+ const [u,d]=await Promise.all([getJson('https://clob.polymarket.com/midpoint?token_id='+encodeURIComponent(ids[upIndex])),getJson('https://clob.polymarket.com/midpoint?token_id='+encodeURIComponent(ids[dnIndex]))]);
+ mk._up=+u.mid;mk._down=+d.mid;mk._time=Date.now();mk._slug=mk._event?.slug||mk.slug;
+ }catch(e){mk._error=true}
+ }
+}
+function renderMarkets(){
+ const content=$('pmcontent');let rows='';
+ for(const h of Object.keys(horizons)){
+ const mk=marketMatches[h];if(!mk){rows+=`<div class="marketrow"><div><div class="marketname">${h.toUpperCase()} · No matching live market</div><div class="small">No exact BTC up/down contract found</div></div><span class="pill warn">NO MATCH</span><span class="small">—</span></div>`;$('pmmini-'+h).textContent='No match';continue}
+ const up=mk._up,down=mk._down,sig=signalFor(h,model);const ruleText=String(mk.description||mk._event?.description||'');const source=/chainlink/i.test(ruleText)?(/twap/i.test(ruleText)?'Chainlink BTC/USD 60s TWAP':'Chainlink BTC/USD'):/coinbase/i.test(ruleText)?'Coinbase BTC-USD':/binance/i.test(ruleText)?'Binance BTC/USDT':'Check contract rules';
+ const align=!sig||!Number.isFinite(up)?'INSUFFICIENT':(sig.dir==='UP'&&up>=.55)||(sig.dir==='DOWN'&&up<=.45)||(sig.dir==='NEUTRAL'&&up>.45&&up<.55)?'ALIGNED':'DISAGREEMENT';
+ rows+=`<div class="marketrow"><div><div class="marketname">${h.toUpperCase()} · ${esc(mk.question||mk._event?.title||'BTC market')}</div><div class="small">Settlement: ${esc(source)} · ${mk._time?'Odds updated '+fmtTime(mk._time):'Price unavailable'} · <a target="_blank" rel="noopener" href="https://polymarket.com/event/${encodeURIComponent(mk._slug||'')}">Open market ↗</a></div><div class="small">Model: ${sig?sig.dir+' · strength '+sig.strength+'/100':'insufficient data'} · ${align==='INSUFFICIENT'?'No comparison':align==='ALIGNED'?'Direction broadly aligned':'Direction differs from market odds'}</div></div><div><div class="odds uptext">${Number.isFinite(up)?pct(up):'—'}</div><div class="small">UP</div></div><div><div class="odds downtext">${Number.isFinite(down)?pct(down):'—'}</div><div class="small">DOWN</div><span class="pill ${align==='ALIGNED'?'good':align==='DISAGREEMENT'?'warn':''}">${align}</span></div></div>`;
+ $('pmmini-'+h).textContent=Number.isFinite(up)?'UP '+pct(up):'Price unavailable';
+ }
+ content.innerHTML=rows||'<div class="small">No active Polymarket BTC markets found.</div>';
+}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function sampleLiveRsi(){
+ const bars=aggregate(5),closes=bars.map(c=>c.c);
+ if(!closes.length||!Number.isFinite(coinbasePrice))return;
+ closes[closes.length-1]=coinbasePrice;
+ const value=rsi(closes,7),now=Date.now();if(value===null)return;
+ rsiHistory.push({t:now,v:value,p:coinbasePrice});while(rsiHistory.length&&rsiHistory[0].t<now-RSI_WINDOW)rsiHistory.shift();
+ $('rsi-live-value').textContent=value.toFixed(1);
+ $('rsi-live-status').textContent=value>=70?'OVERBOUGHT':value<=30?'OVERSOLD':'NEUTRAL';
+ $('rsi-live-status').className='pill '+(value>=70?'bad':value<=30?'good':'');drawRsiChart();
+}
+function detectRsiDivergence(pts){
+ const radius=12,minGap=30000,lows=[],highs=[];
+ for(let i=radius;i<pts.length-radius;i++){
+  const p=pts[i],near=pts.slice(i-radius,i+radius+1);
+  if(!Number.isFinite(p.p)||!Number.isFinite(p.v))continue;
+  if(near.every(q=>p.p<=q.p)&&near.some(q=>p.p<q.p))lows.push(p);
+  if(near.every(q=>p.p>=q.p)&&near.some(q=>p.p>q.p))highs.push(p);
+ }
+ const spaced=arr=>arr.filter((p,i)=>i===0||p.t-arr[i-1].t>=minGap);
+ const lo=spaced(lows),hi=spaced(highs),a=lo.at(-2),b=lo.at(-1),c=hi.at(-2),d=hi.at(-1);
+ const bull=a&&b&&b.p<a.p*.9997&&b.v>a.v+2.5;
+ const bear=c&&d&&d.p>c.p*1.0003&&d.v<c.v-2.5;
+ if(bull&&(!bear||b.t>d.t))return {type:'bullish',point:b,label:'↑ BULLISH DIVERGENCE'};
+ if(bear)return {type:'bearish',point:d,label:'↓ BEARISH DIVERGENCE'};
+ return null;
+}
+let reversalSetup=null;
+function startReversalSetup(marker,pts){
+ const prior=pts.filter(p=>p.t<marker.t&&p.t>=marker.t-90000);
+ if(prior.length<4)return;
+ const trigger=marker.type==='bullish'?Math.max(...prior.map(p=>p.p)):Math.min(...prior.map(p=>p.p));
+ reversalSetup={type:marker.type,t:marker.t,divergencePrice:marker.p,trigger,status:'potential'};
+}
+function updateReversalSetup(pts){
+ if(!reversalSetup)return;
+ const after=pts.filter(p=>p.t>reversalSetup.t);
+ if(!after.length)return;
+ const latest=after[after.length-1].p,s=reversalSetup;
+ if(s.type==='bullish'){
+  if(latest<s.divergencePrice*.9995)s.status='failed';
+  else if(latest>s.trigger*1.0002)s.status='confirmed';
+ }else{
+  if(latest>s.divergencePrice*1.0005)s.status='failed';
+  else if(latest<s.trigger*.9998)s.status='confirmed';
+ }
+}
+function renderReversalStatus(){
+ const el=$('reversal-status');if(!el)return;
+ if(!reversalSetup){el.textContent='REVERSAL: WAITING';el.className='pill';return}
+ const s=reversalSetup,dir=s.type==='bullish'?'BULLISH':'BEARISH';
+ el.textContent=s.status==='potential'?'POTENTIAL '+dir+' · WAITING FOR BREAK':s.status==='confirmed'?'CONFIRMED '+dir+' REVERSAL':'FAILED '+dir+' REVERSAL';
+ el.className='pill '+(s.status==='confirmed'?'good':s.status==='failed'?'bad':'warn');
+}
+function drawRsiChart(){
+ const c=$('rsi-chart');if(!c)return;const ctx=c.getContext('2d'),rect=c.getBoundingClientRect(),dpr=window.devicePixelRatio||1,w=Math.max(10,rect.width),h=Math.max(10,rect.height);
+ if(c.width!==Math.floor(w*dpr)||c.height!==Math.floor(h*dpr)){c.width=Math.floor(w*dpr);c.height=Math.floor(h*dpr)}
+ ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
+ const now=Date.now(),start=now-RSI_WINDOW,left=34,right=w-10,top=12,bottom=h-25,pw=right-left,ph=bottom-top,yy=v=>bottom-v/100*ph,xx=t=>left+(t-start)/RSI_WINDOW*pw;
+ ctx.font='10px system-ui';ctx.fillStyle='#8da0b8';ctx.strokeStyle='#26364a';ctx.lineWidth=1;
+ [0,30,50,70,100].forEach(v=>{const y=yy(v);ctx.beginPath();ctx.moveTo(left,y);ctx.lineTo(right,y);ctx.stroke();ctx.fillText(String(v),5,y+3)});
+ [0,5,10,15].forEach(m=>{const x=left+m/15*pw;ctx.setLineDash([3,4]);ctx.strokeStyle='#31445b';ctx.beginPath();ctx.moveTo(x,top);ctx.lineTo(x,bottom);ctx.stroke();ctx.setLineDash([]);ctx.fillStyle='#8da0b8';ctx.fillText(m===15?'now':(15-m)+'m',Math.min(right-19,Math.max(left,x-8)),h-7)});
+ [30,70].forEach(v=>{ctx.setLineDash([5,4]);ctx.strokeStyle=v===70?'#ff647c':'#20d69a';ctx.beginPath();ctx.moveTo(left,yy(v));ctx.lineTo(right,yy(v));ctx.stroke();ctx.setLineDash([])});
+ const pts=rsiHistory.filter(p=>p.t>=start);if(pts.length){ctx.strokeStyle='#65a9ff';ctx.lineWidth=2;ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(xx(p.t),yy(p.v)):ctx.moveTo(xx(p.t),yy(p.v)));ctx.stroke();const p=pts[pts.length-1];ctx.fillStyle='#65a9ff';ctx.beginPath();ctx.arc(xx(p.t),yy(p.v),3,0,Math.PI*2);ctx.fill();
+ const div=detectRsiDivergence(pts),badge=$('rsi-divergence');
+ if(div&&!divergenceMarkers.some(m=>m.type===div.type&&m.t===div.point.t)){
+  const marker={type:div.type,t:div.point.t,v:div.point.v,p:div.point.p,label:div.label};
+  divergenceMarkers.push(marker);
+  startReversalSetup(marker,pts);
+ }
+ // Keep each signal pinned to its original RSI sample until that sample leaves the rolling 15-minute window.
+ for(let i=divergenceMarkers.length-1;i>=0;i--)if(divergenceMarkers[i].t<start)divergenceMarkers.splice(i,1);
+ if(reversalSetup&&reversalSetup.t<start)reversalSetup=null;
+ updateReversalSetup(pts);
+ renderReversalStatus();
+ divergenceMarkers.forEach(marker=>{
+  const dx=xx(marker.t),dy=yy(marker.v),bull=marker.type==='bullish';
+  ctx.fillStyle=bull?'#20d69a':'#ff647c';ctx.font='bold 15px system-ui';ctx.textAlign='center';
+  ctx.fillText(bull?'↑':'↓',dx,Math.max(top+15,Math.min(bottom-7,dy+(bull?18:-8))));
+  ctx.font='bold 10px system-ui';ctx.textAlign=dx>right-105?'right':'left';
+  ctx.fillText(bull?'BULL DIV':'BEAR DIV',dx+(dx>right-105?-7:7),Math.max(top+10,Math.min(bottom-8,dy+(bull?30:-20))));
+ });
+ ctx.textAlign='left';
+ const latest=divergenceMarkers.at(-1);
+ if(latest){badge.textContent=latest.label+(divergenceMarkers.length>1?' · '+divergenceMarkers.length+' on chart':'');badge.className='pill '+(latest.type==='bullish'?'good':'bad')}
+ else{badge.textContent='DIVERGENCE: NONE';badge.className='pill'}
+ }else{ctx.fillStyle='#8da0b8';ctx.fillText('Waiting for live RSI samples…',left+8,top+18);$('rsi-divergence').textContent='DIVERGENCE: SCANNING'}
+}
+function drawChart(){
+ const c=$('chart'),ctx=c.getContext('2d'),rect=c.getBoundingClientRect(),dpr=window.devicePixelRatio||1,w=Math.max(10,rect.width),h=Math.max(10,rect.height);
+ if(c.width!==Math.floor(w*dpr)||c.height!==Math.floor(h*dpr)){c.width=Math.floor(w*dpr);c.height=Math.floor(h*dpr)}
+ ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
+ const arr=candles.slice(-90);if(arr.length<2){ctx.fillStyle='#8da0b8';ctx.font='12px system-ui';ctx.fillText('Waiting for candle history…',12,24);return}
+ const vals=arr.map(x=>x.c),e20s=[];for(let i=0;i<vals.length;i++)e20s.push(ema(vals.slice(0,i+1),Math.min(20,Math.max(2,Math.min(i+1,20)))));
+ let min=Math.min(...arr.map(x=>x.l)),max=Math.max(...arr.map(x=>x.h)),pad=(max-min)*.12||1;min-=pad;max+=pad;
+ const x=i=>8+i*(w-16)/(arr.length-1),y=v=>h-12-(v-min)/(max-min)*(h-24);
+ ctx.strokeStyle='#1e2c3e';ctx.lineWidth=1;for(let i=0;i<4;i++){let yy=12+i*(h-24)/3;ctx.beginPath();ctx.moveTo(0,yy);ctx.lineTo(w,yy);ctx.stroke()}
+ ctx.strokeStyle='#20d69a';ctx.lineWidth=1.8;ctx.beginPath();arr.forEach((a,i)=>{i?ctx.lineTo(x(i),y(a.c)):ctx.moveTo(x(i),y(a.c))});ctx.stroke();
+ ctx.strokeStyle='#65a9ff';ctx.lineWidth=1.3;ctx.beginPath();let started=false;for(let i=0;i<e20s.length;i++){if(e20s[i]===null)continue;started?ctx.lineTo(x(i),y(e20s[i])):ctx.moveTo(x(i),y(e20s[i]));started=true}ctx.stroke();
+ if(price){ctx.fillStyle='#dce9f8';ctx.font='10px system-ui';ctx.fillText('$'+fmt(price),8,12)}
+}
+function refreshAll(){render();lockAndResolve()}
+$('refresh').addEventListener('click',async()=>{await initCandles();await refreshBook();await discoverMarkets();refreshAll()});
+document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));b.classList.add('active');document.querySelectorAll('.hcard').forEach(x=>x.classList.toggle('selected',x.dataset.card===b.dataset.h))}));
+window.addEventListener('resize',()=>{drawChart();drawRsiChart()});
+(async()=>{
+ await initCandles();await refreshBook();connect();connectCoinbase();refreshAll();await discoverMarkets();
+ setInterval(refreshAll,1000); // UI + prediction evaluation tick; data itself updates on the websocket
+ setInterval(sampleLiveRsi,RSI_SAMPLE_MS); // live RSI chart sample every 500ms
+ setInterval(refreshBook,5000);
+ setInterval(discoverMarkets,30000); // conservative public market discovery cadence
+ setInterval(refreshMarketPrices,10000); // CLOB odds cadence, separate from UI redraw
+})();
+})();
+</script><script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+}
+</script>
+<script src="./first-touch.js"></script></body></html>+fmt(polymarketStrike):'Awaiting Polymarket strike'):'
+ }else{$('dir-'+h).textContent='WAITING';$('score-'+h).textContent='Need more candle data'}}
+ renderMarkets();renderLog();drawChart();
+}
+function nextBoundary(now,ms){return (Math.floor(now/ms)+1)*ms}
+function boundary(now,ms){return Math.floor(now/ms)*ms}
+async function refreshPolymarketStrike(){
+ const start=boundary(Date.now(),300000),windowKey=start/1000;
+ if(strikeFetchBusy||polymarketStrikeWindow===windowKey&&polymarketStrike!==null)return;
+ strikeFetchBusy=true;
+ try{
+  const iso=t=>new Date(t).toISOString().replace('.000Z','Z');
+  const url='https://polymarket.com/api/crypto/crypto-price?'+new URLSearchParams({symbol:'BTC',eventStartTime:iso(start),variant:'fiveminute',endDate:iso(start+300000)});
+  const data=await getJson(url,7000),v=Number(data.openPrice);
+  if(Number.isFinite(v)&&v>0){polymarketStrike=v;polymarketStrikeWindow=windowKey;}
+ }catch(e){console.warn('Polymarket reference price unavailable',e)}
+ finally{strikeFetchBusy=false}
+ const el=$('target-5m');
+ if(el)el.textContent=polymarketStrike!==null&&polymarketStrikeWindow===windowKey?'
+function lockAndResolve(){
+ if(!coinbasePrice)return;const now=Date.now();
+ for(const [h,ms] of Object.entries(horizons)){
+ const b=boundary(now,ms),key=h+':'+b;
+ if(!predictions.some(p=>p.key===key)){
+ const sig=signalFor(h,calc());if(sig){predictions.unshift({key,h,start:b,end:b+ms,created:now,entry:coinbasePrice,dir:sig.dir,score:sig.score,strength:sig.strength,quality:sig.quality,resolved:false,late:now-b>5000});saveLog()}
+ }
+ for(const p of predictions){if(p.h===h&&!p.resolved&&now>=p.end){p.exit=coinbasePrice;p.resolved=true;p.actual=coinbasePrice>p.entry?'UP':coinbasePrice<p.entry?'DOWN':'FLAT';p.correct=p.dir==='NEUTRAL'?p.actual==='FLAT':p.dir===p.actual; p.resolvedAt=now;saveLog()}}
+ }
+}
+function renderLog(){
+ $('logcount').textContent=predictions.length+' tracked';
+ const list=predictions.slice(0,14);$('log').innerHTML=list.length?list.map(p=>`<div class="logrow"><span class="small">${p.h.toUpperCase()}</span><div><b class="${p.dir==='UP'?'positive':p.dir==='DOWN'?'negative':'neutral'}">${p.dir}</b> · $${fmt(p.entry)}<div class="small">${fmtDate(p.start)}${p.late?' · late start':''}</div></div><span>${p.resolved?(p.correct?'<b class="positive">Correct</b>':'<b class="negative">Miss</b>'):'<span class="pill">OPEN</span>'}</span></div>`).join(''):'<div class="small">No locked predictions yet.</div>';
+}
+async function discoverMarkets(){
+ $('pmupdated').textContent='Searching…';
+ try{
+ let events=await getJson('https://gamma-api.polymarket.com/events?active=true&closed=false&limit=100&title_contains=Bitcoin');
+ if(!Array.isArray(events)||!events.length)events=await getJson('https://gamma-api.polymarket.com/events?active=true&closed=false&limit=100&title_contains=BTC');
+ const all=[];for(const ev of events||[]){for(const mk of ev.markets||[]){all.push({...mk,_event:ev})}}
+ const now=Date.now(),found={};
+ for(const h of Object.keys(horizons)){
+ const ms=horizons[h],target=h==='5m'?5:h==='15m'?15:60;
+ const candidates=all.filter(mk=>{
+ const text=((mk.question||'')+' '+(mk.groupItemTitle||'')+' '+(mk._event?.title||'')+' '+(mk.description||'')).toLowerCase();
+ const btc=/bitcoin|\bbtc\b/.test(text),updown=/up or down|higher or lower|above or below|price.*(up|down)|(up|down).*price/.test(text);
+ const end=new Date(mk.endDate||mk.endDateIso||mk._event?.endDate||0).getTime();
+ const start=new Date(mk.startDate||mk._event?.startDate||0).getTime();
+ const dur=(end-start)/60000;
+ const horizonText=h==='1h'?/(1\s*hour|60\s*min|1h\b)/.test(text):new RegExp('(?:'+target+'\\s*min|'+target+'m\\b|'+target+'-minute)').test(text);
+ const durationOk=Number.isFinite(dur)&&dur>target*.65&&dur<target*1.4;
+ const nearEnd=end>now-30000&&end<now+ms*1.6;
+ return btc&&updown&&horizonText&&(durationOk||(!start&&nearEnd))&&nearEnd&&mk.active!==false&&!mk.closed;
+ }).sort((a,b)=>(+b.liquidity||0)-(+a.liquidity||0));
+ if(candidates.length)found[h]=candidates[0];
+ }
+ marketMatches=found;await refreshMarketPrices();$('pmupdated').textContent='Checked '+fmtTime(Date.now());
+ }catch(e){$('pmupdated').textContent='Market discovery unavailable';console.warn('Polymarket',e)}
+ renderMarkets();
+}
+async function refreshMarketPrices(){
+ for(const [h,mk] of Object.entries(marketMatches)){
+ try{
+ let outcomes=Array.isArray(mk.outcomes)?mk.outcomes:JSON.parse(mk.outcomes||'[]');
+ let ids=Array.isArray(mk.clobTokenIds)?mk.clobTokenIds:JSON.parse(mk.clobTokenIds||'[]');
+ let upIndex=outcomes.findIndex(x=>/up|yes|higher/.test(String(x).toLowerCase())),dnIndex=outcomes.findIndex(x=>/down|no|lower/.test(String(x).toLowerCase()));
+ if(upIndex<0||dnIndex<0||!ids[upIndex]||!ids[dnIndex])continue;
+ const [u,d]=await Promise.all([getJson('https://clob.polymarket.com/midpoint?token_id='+encodeURIComponent(ids[upIndex])),getJson('https://clob.polymarket.com/midpoint?token_id='+encodeURIComponent(ids[dnIndex]))]);
+ mk._up=+u.mid;mk._down=+d.mid;mk._time=Date.now();mk._slug=mk._event?.slug||mk.slug;
+ }catch(e){mk._error=true}
+ }
+}
+function renderMarkets(){
+ const content=$('pmcontent');let rows='';
+ for(const h of Object.keys(horizons)){
+ const mk=marketMatches[h];if(!mk){rows+=`<div class="marketrow"><div><div class="marketname">${h.toUpperCase()} · No matching live market</div><div class="small">No exact BTC up/down contract found</div></div><span class="pill warn">NO MATCH</span><span class="small">—</span></div>`;$('pmmini-'+h).textContent='No match';continue}
+ const up=mk._up,down=mk._down,sig=signalFor(h,model);const ruleText=String(mk.description||mk._event?.description||'');const source=/chainlink/i.test(ruleText)?(/twap/i.test(ruleText)?'Chainlink BTC/USD 60s TWAP':'Chainlink BTC/USD'):/coinbase/i.test(ruleText)?'Coinbase BTC-USD':/binance/i.test(ruleText)?'Binance BTC/USDT':'Check contract rules';
+ const align=!sig||!Number.isFinite(up)?'INSUFFICIENT':(sig.dir==='UP'&&up>=.55)||(sig.dir==='DOWN'&&up<=.45)||(sig.dir==='NEUTRAL'&&up>.45&&up<.55)?'ALIGNED':'DISAGREEMENT';
+ rows+=`<div class="marketrow"><div><div class="marketname">${h.toUpperCase()} · ${esc(mk.question||mk._event?.title||'BTC market')}</div><div class="small">Settlement: ${esc(source)} · ${mk._time?'Odds updated '+fmtTime(mk._time):'Price unavailable'} · <a target="_blank" rel="noopener" href="https://polymarket.com/event/${encodeURIComponent(mk._slug||'')}">Open market ↗</a></div><div class="small">Model: ${sig?sig.dir+' · strength '+sig.strength+'/100':'insufficient data'} · ${align==='INSUFFICIENT'?'No comparison':align==='ALIGNED'?'Direction broadly aligned':'Direction differs from market odds'}</div></div><div><div class="odds uptext">${Number.isFinite(up)?pct(up):'—'}</div><div class="small">UP</div></div><div><div class="odds downtext">${Number.isFinite(down)?pct(down):'—'}</div><div class="small">DOWN</div><span class="pill ${align==='ALIGNED'?'good':align==='DISAGREEMENT'?'warn':''}">${align}</span></div></div>`;
+ $('pmmini-'+h).textContent=Number.isFinite(up)?'UP '+pct(up):'Price unavailable';
+ }
+ content.innerHTML=rows||'<div class="small">No active Polymarket BTC markets found.</div>';
+}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function sampleLiveRsi(){
+ const bars=aggregate(5),closes=bars.map(c=>c.c);
+ if(!closes.length||!Number.isFinite(coinbasePrice))return;
+ closes[closes.length-1]=coinbasePrice;
+ const value=rsi(closes,7),now=Date.now();if(value===null)return;
+ rsiHistory.push({t:now,v:value,p:coinbasePrice});while(rsiHistory.length&&rsiHistory[0].t<now-RSI_WINDOW)rsiHistory.shift();
+ $('rsi-live-value').textContent=value.toFixed(1);
+ $('rsi-live-status').textContent=value>=70?'OVERBOUGHT':value<=30?'OVERSOLD':'NEUTRAL';
+ $('rsi-live-status').className='pill '+(value>=70?'bad':value<=30?'good':'');drawRsiChart();
+}
+function detectRsiDivergence(pts){
+ const radius=12,minGap=30000,lows=[],highs=[];
+ for(let i=radius;i<pts.length-radius;i++){
+  const p=pts[i],near=pts.slice(i-radius,i+radius+1);
+  if(!Number.isFinite(p.p)||!Number.isFinite(p.v))continue;
+  if(near.every(q=>p.p<=q.p)&&near.some(q=>p.p<q.p))lows.push(p);
+  if(near.every(q=>p.p>=q.p)&&near.some(q=>p.p>q.p))highs.push(p);
+ }
+ const spaced=arr=>arr.filter((p,i)=>i===0||p.t-arr[i-1].t>=minGap);
+ const lo=spaced(lows),hi=spaced(highs),a=lo.at(-2),b=lo.at(-1),c=hi.at(-2),d=hi.at(-1);
+ const bull=a&&b&&b.p<a.p*.9997&&b.v>a.v+2.5;
+ const bear=c&&d&&d.p>c.p*1.0003&&d.v<c.v-2.5;
+ if(bull&&(!bear||b.t>d.t))return {type:'bullish',point:b,label:'↑ BULLISH DIVERGENCE'};
+ if(bear)return {type:'bearish',point:d,label:'↓ BEARISH DIVERGENCE'};
+ return null;
+}
+let reversalSetup=null;
+function startReversalSetup(marker,pts){
+ const prior=pts.filter(p=>p.t<marker.t&&p.t>=marker.t-90000);
+ if(prior.length<4)return;
+ const trigger=marker.type==='bullish'?Math.max(...prior.map(p=>p.p)):Math.min(...prior.map(p=>p.p));
+ reversalSetup={type:marker.type,t:marker.t,divergencePrice:marker.p,trigger,status:'potential'};
+}
+function updateReversalSetup(pts){
+ if(!reversalSetup)return;
+ const after=pts.filter(p=>p.t>reversalSetup.t);
+ if(!after.length)return;
+ const latest=after[after.length-1].p,s=reversalSetup;
+ if(s.type==='bullish'){
+  if(latest<s.divergencePrice*.9995)s.status='failed';
+  else if(latest>s.trigger*1.0002)s.status='confirmed';
+ }else{
+  if(latest>s.divergencePrice*1.0005)s.status='failed';
+  else if(latest<s.trigger*.9998)s.status='confirmed';
+ }
+}
+function renderReversalStatus(){
+ const el=$('reversal-status');if(!el)return;
+ if(!reversalSetup){el.textContent='REVERSAL: WAITING';el.className='pill';return}
+ const s=reversalSetup,dir=s.type==='bullish'?'BULLISH':'BEARISH';
+ el.textContent=s.status==='potential'?'POTENTIAL '+dir+' · WAITING FOR BREAK':s.status==='confirmed'?'CONFIRMED '+dir+' REVERSAL':'FAILED '+dir+' REVERSAL';
+ el.className='pill '+(s.status==='confirmed'?'good':s.status==='failed'?'bad':'warn');
+}
+function drawRsiChart(){
+ const c=$('rsi-chart');if(!c)return;const ctx=c.getContext('2d'),rect=c.getBoundingClientRect(),dpr=window.devicePixelRatio||1,w=Math.max(10,rect.width),h=Math.max(10,rect.height);
+ if(c.width!==Math.floor(w*dpr)||c.height!==Math.floor(h*dpr)){c.width=Math.floor(w*dpr);c.height=Math.floor(h*dpr)}
+ ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
+ const now=Date.now(),start=now-RSI_WINDOW,left=34,right=w-10,top=12,bottom=h-25,pw=right-left,ph=bottom-top,yy=v=>bottom-v/100*ph,xx=t=>left+(t-start)/RSI_WINDOW*pw;
+ ctx.font='10px system-ui';ctx.fillStyle='#8da0b8';ctx.strokeStyle='#26364a';ctx.lineWidth=1;
+ [0,30,50,70,100].forEach(v=>{const y=yy(v);ctx.beginPath();ctx.moveTo(left,y);ctx.lineTo(right,y);ctx.stroke();ctx.fillText(String(v),5,y+3)});
+ [0,5,10,15].forEach(m=>{const x=left+m/15*pw;ctx.setLineDash([3,4]);ctx.strokeStyle='#31445b';ctx.beginPath();ctx.moveTo(x,top);ctx.lineTo(x,bottom);ctx.stroke();ctx.setLineDash([]);ctx.fillStyle='#8da0b8';ctx.fillText(m===15?'now':(15-m)+'m',Math.min(right-19,Math.max(left,x-8)),h-7)});
+ [30,70].forEach(v=>{ctx.setLineDash([5,4]);ctx.strokeStyle=v===70?'#ff647c':'#20d69a';ctx.beginPath();ctx.moveTo(left,yy(v));ctx.lineTo(right,yy(v));ctx.stroke();ctx.setLineDash([])});
+ const pts=rsiHistory.filter(p=>p.t>=start);if(pts.length){ctx.strokeStyle='#65a9ff';ctx.lineWidth=2;ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(xx(p.t),yy(p.v)):ctx.moveTo(xx(p.t),yy(p.v)));ctx.stroke();const p=pts[pts.length-1];ctx.fillStyle='#65a9ff';ctx.beginPath();ctx.arc(xx(p.t),yy(p.v),3,0,Math.PI*2);ctx.fill();
+ const div=detectRsiDivergence(pts),badge=$('rsi-divergence');
+ if(div&&!divergenceMarkers.some(m=>m.type===div.type&&m.t===div.point.t)){
+  const marker={type:div.type,t:div.point.t,v:div.point.v,p:div.point.p,label:div.label};
+  divergenceMarkers.push(marker);
+  startReversalSetup(marker,pts);
+ }
+ // Keep each signal pinned to its original RSI sample until that sample leaves the rolling 15-minute window.
+ for(let i=divergenceMarkers.length-1;i>=0;i--)if(divergenceMarkers[i].t<start)divergenceMarkers.splice(i,1);
+ if(reversalSetup&&reversalSetup.t<start)reversalSetup=null;
+ updateReversalSetup(pts);
+ renderReversalStatus();
+ divergenceMarkers.forEach(marker=>{
+  const dx=xx(marker.t),dy=yy(marker.v),bull=marker.type==='bullish';
+  ctx.fillStyle=bull?'#20d69a':'#ff647c';ctx.font='bold 15px system-ui';ctx.textAlign='center';
+  ctx.fillText(bull?'↑':'↓',dx,Math.max(top+15,Math.min(bottom-7,dy+(bull?18:-8))));
+  ctx.font='bold 10px system-ui';ctx.textAlign=dx>right-105?'right':'left';
+  ctx.fillText(bull?'BULL DIV':'BEAR DIV',dx+(dx>right-105?-7:7),Math.max(top+10,Math.min(bottom-8,dy+(bull?30:-20))));
+ });
+ ctx.textAlign='left';
+ const latest=divergenceMarkers.at(-1);
+ if(latest){badge.textContent=latest.label+(divergenceMarkers.length>1?' · '+divergenceMarkers.length+' on chart':'');badge.className='pill '+(latest.type==='bullish'?'good':'bad')}
+ else{badge.textContent='DIVERGENCE: NONE';badge.className='pill'}
+ }else{ctx.fillStyle='#8da0b8';ctx.fillText('Waiting for live RSI samples…',left+8,top+18);$('rsi-divergence').textContent='DIVERGENCE: SCANNING'}
+}
+function drawChart(){
+ const c=$('chart'),ctx=c.getContext('2d'),rect=c.getBoundingClientRect(),dpr=window.devicePixelRatio||1,w=Math.max(10,rect.width),h=Math.max(10,rect.height);
+ if(c.width!==Math.floor(w*dpr)||c.height!==Math.floor(h*dpr)){c.width=Math.floor(w*dpr);c.height=Math.floor(h*dpr)}
+ ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
+ const arr=candles.slice(-90);if(arr.length<2){ctx.fillStyle='#8da0b8';ctx.font='12px system-ui';ctx.fillText('Waiting for candle history…',12,24);return}
+ const vals=arr.map(x=>x.c),e20s=[];for(let i=0;i<vals.length;i++)e20s.push(ema(vals.slice(0,i+1),Math.min(20,Math.max(2,Math.min(i+1,20)))));
+ let min=Math.min(...arr.map(x=>x.l)),max=Math.max(...arr.map(x=>x.h)),pad=(max-min)*.12||1;min-=pad;max+=pad;
+ const x=i=>8+i*(w-16)/(arr.length-1),y=v=>h-12-(v-min)/(max-min)*(h-24);
+ ctx.strokeStyle='#1e2c3e';ctx.lineWidth=1;for(let i=0;i<4;i++){let yy=12+i*(h-24)/3;ctx.beginPath();ctx.moveTo(0,yy);ctx.lineTo(w,yy);ctx.stroke()}
+ ctx.strokeStyle='#20d69a';ctx.lineWidth=1.8;ctx.beginPath();arr.forEach((a,i)=>{i?ctx.lineTo(x(i),y(a.c)):ctx.moveTo(x(i),y(a.c))});ctx.stroke();
+ ctx.strokeStyle='#65a9ff';ctx.lineWidth=1.3;ctx.beginPath();let started=false;for(let i=0;i<e20s.length;i++){if(e20s[i]===null)continue;started?ctx.lineTo(x(i),y(e20s[i])):ctx.moveTo(x(i),y(e20s[i]));started=true}ctx.stroke();
+ if(price){ctx.fillStyle='#dce9f8';ctx.font='10px system-ui';ctx.fillText('$'+fmt(price),8,12)}
+}
+function refreshAll(){render();lockAndResolve()}
+$('refresh').addEventListener('click',async()=>{await initCandles();await refreshBook();await discoverMarkets();refreshAll()});
+document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));b.classList.add('active');document.querySelectorAll('.hcard').forEach(x=>x.classList.toggle('selected',x.dataset.card===b.dataset.h))}));
+window.addEventListener('resize',()=>{drawChart();drawRsiChart()});
+(async()=>{
+ await initCandles();await refreshBook();connect();connectCoinbase();refreshAll();await discoverMarkets();
+ setInterval(refreshAll,1000); // UI + prediction evaluation tick; data itself updates on the websocket
+ setInterval(sampleLiveRsi,RSI_SAMPLE_MS); // live RSI chart sample every 500ms
+ setInterval(refreshBook,5000);
+ setInterval(discoverMarkets,30000); // conservative public market discovery cadence
+ setInterval(refreshMarketPrices,10000); // CLOB odds cadence, separate from UI redraw
+})();
+})();
+</script><script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+}
+</script>
+<script src="./first-touch.js"></script></body></html>+fmt(polymarketStrike):'Awaiting Polymarket strike';
+}
+
+function lockAndResolve(){
+ if(!coinbasePrice)return;const now=Date.now();
+ for(const [h,ms] of Object.entries(horizons)){
+ const b=boundary(now,ms),key=h+':'+b;
+ if(!predictions.some(p=>p.key===key)){
+ const sig=signalFor(h,calc());if(sig){predictions.unshift({key,h,start:b,end:b+ms,created:now,entry:coinbasePrice,dir:sig.dir,score:sig.score,strength:sig.strength,quality:sig.quality,resolved:false,late:now-b>5000});saveLog()}
+ }
+ for(const p of predictions){if(p.h===h&&!p.resolved&&now>=p.end){p.exit=coinbasePrice;p.resolved=true;p.actual=coinbasePrice>p.entry?'UP':coinbasePrice<p.entry?'DOWN':'FLAT';p.correct=p.dir==='NEUTRAL'?p.actual==='FLAT':p.dir===p.actual; p.resolvedAt=now;saveLog()}}
+ }
+}
+function renderLog(){
+ $('logcount').textContent=predictions.length+' tracked';
+ const list=predictions.slice(0,14);$('log').innerHTML=list.length?list.map(p=>`<div class="logrow"><span class="small">${p.h.toUpperCase()}</span><div><b class="${p.dir==='UP'?'positive':p.dir==='DOWN'?'negative':'neutral'}">${p.dir}</b> · $${fmt(p.entry)}<div class="small">${fmtDate(p.start)}${p.late?' · late start':''}</div></div><span>${p.resolved?(p.correct?'<b class="positive">Correct</b>':'<b class="negative">Miss</b>'):'<span class="pill">OPEN</span>'}</span></div>`).join(''):'<div class="small">No locked predictions yet.</div>';
+}
+async function discoverMarkets(){
+ $('pmupdated').textContent='Searching…';
+ try{
+ let events=await getJson('https://gamma-api.polymarket.com/events?active=true&closed=false&limit=100&title_contains=Bitcoin');
+ if(!Array.isArray(events)||!events.length)events=await getJson('https://gamma-api.polymarket.com/events?active=true&closed=false&limit=100&title_contains=BTC');
+ const all=[];for(const ev of events||[]){for(const mk of ev.markets||[]){all.push({...mk,_event:ev})}}
+ const now=Date.now(),found={};
+ for(const h of Object.keys(horizons)){
+ const ms=horizons[h],target=h==='5m'?5:h==='15m'?15:60;
+ const candidates=all.filter(mk=>{
+ const text=((mk.question||'')+' '+(mk.groupItemTitle||'')+' '+(mk._event?.title||'')+' '+(mk.description||'')).toLowerCase();
+ const btc=/bitcoin|\bbtc\b/.test(text),updown=/up or down|higher or lower|above or below|price.*(up|down)|(up|down).*price/.test(text);
+ const end=new Date(mk.endDate||mk.endDateIso||mk._event?.endDate||0).getTime();
+ const start=new Date(mk.startDate||mk._event?.startDate||0).getTime();
+ const dur=(end-start)/60000;
+ const horizonText=h==='1h'?/(1\s*hour|60\s*min|1h\b)/.test(text):new RegExp('(?:'+target+'\\s*min|'+target+'m\\b|'+target+'-minute)').test(text);
+ const durationOk=Number.isFinite(dur)&&dur>target*.65&&dur<target*1.4;
+ const nearEnd=end>now-30000&&end<now+ms*1.6;
+ return btc&&updown&&horizonText&&(durationOk||(!start&&nearEnd))&&nearEnd&&mk.active!==false&&!mk.closed;
+ }).sort((a,b)=>(+b.liquidity||0)-(+a.liquidity||0));
+ if(candidates.length)found[h]=candidates[0];
+ }
+ marketMatches=found;await refreshMarketPrices();$('pmupdated').textContent='Checked '+fmtTime(Date.now());
+ }catch(e){$('pmupdated').textContent='Market discovery unavailable';console.warn('Polymarket',e)}
+ renderMarkets();
+}
+async function refreshMarketPrices(){
+ for(const [h,mk] of Object.entries(marketMatches)){
+ try{
+ let outcomes=Array.isArray(mk.outcomes)?mk.outcomes:JSON.parse(mk.outcomes||'[]');
+ let ids=Array.isArray(mk.clobTokenIds)?mk.clobTokenIds:JSON.parse(mk.clobTokenIds||'[]');
+ let upIndex=outcomes.findIndex(x=>/up|yes|higher/.test(String(x).toLowerCase())),dnIndex=outcomes.findIndex(x=>/down|no|lower/.test(String(x).toLowerCase()));
+ if(upIndex<0||dnIndex<0||!ids[upIndex]||!ids[dnIndex])continue;
+ const [u,d]=await Promise.all([getJson('https://clob.polymarket.com/midpoint?token_id='+encodeURIComponent(ids[upIndex])),getJson('https://clob.polymarket.com/midpoint?token_id='+encodeURIComponent(ids[dnIndex]))]);
+ mk._up=+u.mid;mk._down=+d.mid;mk._time=Date.now();mk._slug=mk._event?.slug||mk.slug;
+ }catch(e){mk._error=true}
+ }
+}
+function renderMarkets(){
+ const content=$('pmcontent');let rows='';
+ for(const h of Object.keys(horizons)){
+ const mk=marketMatches[h];if(!mk){rows+=`<div class="marketrow"><div><div class="marketname">${h.toUpperCase()} · No matching live market</div><div class="small">No exact BTC up/down contract found</div></div><span class="pill warn">NO MATCH</span><span class="small">—</span></div>`;$('pmmini-'+h).textContent='No match';continue}
+ const up=mk._up,down=mk._down,sig=signalFor(h,model);const ruleText=String(mk.description||mk._event?.description||'');const source=/chainlink/i.test(ruleText)?(/twap/i.test(ruleText)?'Chainlink BTC/USD 60s TWAP':'Chainlink BTC/USD'):/coinbase/i.test(ruleText)?'Coinbase BTC-USD':/binance/i.test(ruleText)?'Binance BTC/USDT':'Check contract rules';
+ const align=!sig||!Number.isFinite(up)?'INSUFFICIENT':(sig.dir==='UP'&&up>=.55)||(sig.dir==='DOWN'&&up<=.45)||(sig.dir==='NEUTRAL'&&up>.45&&up<.55)?'ALIGNED':'DISAGREEMENT';
+ rows+=`<div class="marketrow"><div><div class="marketname">${h.toUpperCase()} · ${esc(mk.question||mk._event?.title||'BTC market')}</div><div class="small">Settlement: ${esc(source)} · ${mk._time?'Odds updated '+fmtTime(mk._time):'Price unavailable'} · <a target="_blank" rel="noopener" href="https://polymarket.com/event/${encodeURIComponent(mk._slug||'')}">Open market ↗</a></div><div class="small">Model: ${sig?sig.dir+' · strength '+sig.strength+'/100':'insufficient data'} · ${align==='INSUFFICIENT'?'No comparison':align==='ALIGNED'?'Direction broadly aligned':'Direction differs from market odds'}</div></div><div><div class="odds uptext">${Number.isFinite(up)?pct(up):'—'}</div><div class="small">UP</div></div><div><div class="odds downtext">${Number.isFinite(down)?pct(down):'—'}</div><div class="small">DOWN</div><span class="pill ${align==='ALIGNED'?'good':align==='DISAGREEMENT'?'warn':''}">${align}</span></div></div>`;
+ $('pmmini-'+h).textContent=Number.isFinite(up)?'UP '+pct(up):'Price unavailable';
+ }
+ content.innerHTML=rows||'<div class="small">No active Polymarket BTC markets found.</div>';
+}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function sampleLiveRsi(){
+ const bars=aggregate(5),closes=bars.map(c=>c.c);
+ if(!closes.length||!Number.isFinite(coinbasePrice))return;
+ closes[closes.length-1]=coinbasePrice;
+ const value=rsi(closes,7),now=Date.now();if(value===null)return;
+ rsiHistory.push({t:now,v:value,p:coinbasePrice});while(rsiHistory.length&&rsiHistory[0].t<now-RSI_WINDOW)rsiHistory.shift();
+ $('rsi-live-value').textContent=value.toFixed(1);
+ $('rsi-live-status').textContent=value>=70?'OVERBOUGHT':value<=30?'OVERSOLD':'NEUTRAL';
+ $('rsi-live-status').className='pill '+(value>=70?'bad':value<=30?'good':'');drawRsiChart();
+}
+function detectRsiDivergence(pts){
+ const radius=12,minGap=30000,lows=[],highs=[];
+ for(let i=radius;i<pts.length-radius;i++){
+  const p=pts[i],near=pts.slice(i-radius,i+radius+1);
+  if(!Number.isFinite(p.p)||!Number.isFinite(p.v))continue;
+  if(near.every(q=>p.p<=q.p)&&near.some(q=>p.p<q.p))lows.push(p);
+  if(near.every(q=>p.p>=q.p)&&near.some(q=>p.p>q.p))highs.push(p);
+ }
+ const spaced=arr=>arr.filter((p,i)=>i===0||p.t-arr[i-1].t>=minGap);
+ const lo=spaced(lows),hi=spaced(highs),a=lo.at(-2),b=lo.at(-1),c=hi.at(-2),d=hi.at(-1);
+ const bull=a&&b&&b.p<a.p*.9997&&b.v>a.v+2.5;
+ const bear=c&&d&&d.p>c.p*1.0003&&d.v<c.v-2.5;
+ if(bull&&(!bear||b.t>d.t))return {type:'bullish',point:b,label:'↑ BULLISH DIVERGENCE'};
+ if(bear)return {type:'bearish',point:d,label:'↓ BEARISH DIVERGENCE'};
+ return null;
+}
+let reversalSetup=null;
+function startReversalSetup(marker,pts){
+ const prior=pts.filter(p=>p.t<marker.t&&p.t>=marker.t-90000);
+ if(prior.length<4)return;
+ const trigger=marker.type==='bullish'?Math.max(...prior.map(p=>p.p)):Math.min(...prior.map(p=>p.p));
+ reversalSetup={type:marker.type,t:marker.t,divergencePrice:marker.p,trigger,status:'potential'};
+}
+function updateReversalSetup(pts){
+ if(!reversalSetup)return;
+ const after=pts.filter(p=>p.t>reversalSetup.t);
+ if(!after.length)return;
+ const latest=after[after.length-1].p,s=reversalSetup;
+ if(s.type==='bullish'){
+  if(latest<s.divergencePrice*.9995)s.status='failed';
+  else if(latest>s.trigger*1.0002)s.status='confirmed';
+ }else{
+  if(latest>s.divergencePrice*1.0005)s.status='failed';
+  else if(latest<s.trigger*.9998)s.status='confirmed';
+ }
+}
+function renderReversalStatus(){
+ const el=$('reversal-status');if(!el)return;
+ if(!reversalSetup){el.textContent='REVERSAL: WAITING';el.className='pill';return}
+ const s=reversalSetup,dir=s.type==='bullish'?'BULLISH':'BEARISH';
+ el.textContent=s.status==='potential'?'POTENTIAL '+dir+' · WAITING FOR BREAK':s.status==='confirmed'?'CONFIRMED '+dir+' REVERSAL':'FAILED '+dir+' REVERSAL';
+ el.className='pill '+(s.status==='confirmed'?'good':s.status==='failed'?'bad':'warn');
+}
+function drawRsiChart(){
+ const c=$('rsi-chart');if(!c)return;const ctx=c.getContext('2d'),rect=c.getBoundingClientRect(),dpr=window.devicePixelRatio||1,w=Math.max(10,rect.width),h=Math.max(10,rect.height);
+ if(c.width!==Math.floor(w*dpr)||c.height!==Math.floor(h*dpr)){c.width=Math.floor(w*dpr);c.height=Math.floor(h*dpr)}
+ ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
+ const now=Date.now(),start=now-RSI_WINDOW,left=34,right=w-10,top=12,bottom=h-25,pw=right-left,ph=bottom-top,yy=v=>bottom-v/100*ph,xx=t=>left+(t-start)/RSI_WINDOW*pw;
+ ctx.font='10px system-ui';ctx.fillStyle='#8da0b8';ctx.strokeStyle='#26364a';ctx.lineWidth=1;
+ [0,30,50,70,100].forEach(v=>{const y=yy(v);ctx.beginPath();ctx.moveTo(left,y);ctx.lineTo(right,y);ctx.stroke();ctx.fillText(String(v),5,y+3)});
+ [0,5,10,15].forEach(m=>{const x=left+m/15*pw;ctx.setLineDash([3,4]);ctx.strokeStyle='#31445b';ctx.beginPath();ctx.moveTo(x,top);ctx.lineTo(x,bottom);ctx.stroke();ctx.setLineDash([]);ctx.fillStyle='#8da0b8';ctx.fillText(m===15?'now':(15-m)+'m',Math.min(right-19,Math.max(left,x-8)),h-7)});
+ [30,70].forEach(v=>{ctx.setLineDash([5,4]);ctx.strokeStyle=v===70?'#ff647c':'#20d69a';ctx.beginPath();ctx.moveTo(left,yy(v));ctx.lineTo(right,yy(v));ctx.stroke();ctx.setLineDash([])});
+ const pts=rsiHistory.filter(p=>p.t>=start);if(pts.length){ctx.strokeStyle='#65a9ff';ctx.lineWidth=2;ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(xx(p.t),yy(p.v)):ctx.moveTo(xx(p.t),yy(p.v)));ctx.stroke();const p=pts[pts.length-1];ctx.fillStyle='#65a9ff';ctx.beginPath();ctx.arc(xx(p.t),yy(p.v),3,0,Math.PI*2);ctx.fill();
+ const div=detectRsiDivergence(pts),badge=$('rsi-divergence');
+ if(div&&!divergenceMarkers.some(m=>m.type===div.type&&m.t===div.point.t)){
+  const marker={type:div.type,t:div.point.t,v:div.point.v,p:div.point.p,label:div.label};
+  divergenceMarkers.push(marker);
+  startReversalSetup(marker,pts);
+ }
+ // Keep each signal pinned to its original RSI sample until that sample leaves the rolling 15-minute window.
+ for(let i=divergenceMarkers.length-1;i>=0;i--)if(divergenceMarkers[i].t<start)divergenceMarkers.splice(i,1);
+ if(reversalSetup&&reversalSetup.t<start)reversalSetup=null;
+ updateReversalSetup(pts);
+ renderReversalStatus();
+ divergenceMarkers.forEach(marker=>{
+  const dx=xx(marker.t),dy=yy(marker.v),bull=marker.type==='bullish';
+  ctx.fillStyle=bull?'#20d69a':'#ff647c';ctx.font='bold 15px system-ui';ctx.textAlign='center';
+  ctx.fillText(bull?'↑':'↓',dx,Math.max(top+15,Math.min(bottom-7,dy+(bull?18:-8))));
+  ctx.font='bold 10px system-ui';ctx.textAlign=dx>right-105?'right':'left';
+  ctx.fillText(bull?'BULL DIV':'BEAR DIV',dx+(dx>right-105?-7:7),Math.max(top+10,Math.min(bottom-8,dy+(bull?30:-20))));
+ });
+ ctx.textAlign='left';
+ const latest=divergenceMarkers.at(-1);
+ if(latest){badge.textContent=latest.label+(divergenceMarkers.length>1?' · '+divergenceMarkers.length+' on chart':'');badge.className='pill '+(latest.type==='bullish'?'good':'bad')}
+ else{badge.textContent='DIVERGENCE: NONE';badge.className='pill'}
+ }else{ctx.fillStyle='#8da0b8';ctx.fillText('Waiting for live RSI samples…',left+8,top+18);$('rsi-divergence').textContent='DIVERGENCE: SCANNING'}
+}
+function drawChart(){
+ const c=$('chart'),ctx=c.getContext('2d'),rect=c.getBoundingClientRect(),dpr=window.devicePixelRatio||1,w=Math.max(10,rect.width),h=Math.max(10,rect.height);
+ if(c.width!==Math.floor(w*dpr)||c.height!==Math.floor(h*dpr)){c.width=Math.floor(w*dpr);c.height=Math.floor(h*dpr)}
+ ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
+ const arr=candles.slice(-90);if(arr.length<2){ctx.fillStyle='#8da0b8';ctx.font='12px system-ui';ctx.fillText('Waiting for candle history…',12,24);return}
+ const vals=arr.map(x=>x.c),e20s=[];for(let i=0;i<vals.length;i++)e20s.push(ema(vals.slice(0,i+1),Math.min(20,Math.max(2,Math.min(i+1,20)))));
+ let min=Math.min(...arr.map(x=>x.l)),max=Math.max(...arr.map(x=>x.h)),pad=(max-min)*.12||1;min-=pad;max+=pad;
+ const x=i=>8+i*(w-16)/(arr.length-1),y=v=>h-12-(v-min)/(max-min)*(h-24);
+ ctx.strokeStyle='#1e2c3e';ctx.lineWidth=1;for(let i=0;i<4;i++){let yy=12+i*(h-24)/3;ctx.beginPath();ctx.moveTo(0,yy);ctx.lineTo(w,yy);ctx.stroke()}
+ ctx.strokeStyle='#20d69a';ctx.lineWidth=1.8;ctx.beginPath();arr.forEach((a,i)=>{i?ctx.lineTo(x(i),y(a.c)):ctx.moveTo(x(i),y(a.c))});ctx.stroke();
+ ctx.strokeStyle='#65a9ff';ctx.lineWidth=1.3;ctx.beginPath();let started=false;for(let i=0;i<e20s.length;i++){if(e20s[i]===null)continue;started?ctx.lineTo(x(i),y(e20s[i])):ctx.moveTo(x(i),y(e20s[i]));started=true}ctx.stroke();
+ if(price){ctx.fillStyle='#dce9f8';ctx.font='10px system-ui';ctx.fillText('$'+fmt(price),8,12)}
+}
+function refreshAll(){render();lockAndResolve()}
+$('refresh').addEventListener('click',async()=>{await initCandles();await refreshBook();await discoverMarkets();refreshAll()});
+document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));b.classList.add('active');document.querySelectorAll('.hcard').forEach(x=>x.classList.toggle('selected',x.dataset.card===b.dataset.h))}));
+window.addEventListener('resize',()=>{drawChart();drawRsiChart()});
+(async()=>{
+ await initCandles();await refreshBook();connect();connectCoinbase();refreshAll();await discoverMarkets();
+ setInterval(refreshAll,1000); // UI + prediction evaluation tick; data itself updates on the websocket
+ setInterval(sampleLiveRsi,RSI_SAMPLE_MS); // live RSI chart sample every 500ms
+ setInterval(refreshBook,5000);
+ setInterval(discoverMarkets,30000); // conservative public market discovery cadence
+ setInterval(refreshMarketPrices,10000); // CLOB odds cadence, separate from UI redraw
+})();
+})();
+</script><script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+}
+</script>
+<script src="./first-touch.js"></script></body></html>+fmt(price);$('close-'+h).textContent=fmtTime(nextBoundary(Date.now(),ms));
+ }else{$('dir-'+h).textContent='WAITING';$('score-'+h).textContent='Need more candle data'}}
+ renderMarkets();renderLog();drawChart();
+}
+function nextBoundary(now,ms){return (Math.floor(now/ms)+1)*ms}
+function boundary(now,ms){return Math.floor(now/ms)*ms}
+async function refreshPolymarketStrike(){
+ const start=boundary(Date.now(),300000),windowKey=start/1000;
+ if(strikeFetchBusy||polymarketStrikeWindow===windowKey&&polymarketStrike!==null)return;
+ strikeFetchBusy=true;
+ try{
+  const iso=t=>new Date(t).toISOString().replace('.000Z','Z');
+  const url='https://polymarket.com/api/crypto/crypto-price?'+new URLSearchParams({symbol:'BTC',eventStartTime:iso(start),variant:'fiveminute',endDate:iso(start+300000)});
+  const data=await getJson(url,7000),v=Number(data.openPrice);
+  if(Number.isFinite(v)&&v>0){polymarketStrike=v;polymarketStrikeWindow=windowKey;}
+ }catch(e){console.warn('Polymarket reference price unavailable',e)}
+ finally{strikeFetchBusy=false}
+ const el=$('target-5m');
+ if(el)el.textContent=polymarketStrike!==null&&polymarketStrikeWindow===windowKey?'
+function lockAndResolve(){
+ if(!coinbasePrice)return;const now=Date.now();
+ for(const [h,ms] of Object.entries(horizons)){
+ const b=boundary(now,ms),key=h+':'+b;
+ if(!predictions.some(p=>p.key===key)){
+ const sig=signalFor(h,calc());if(sig){predictions.unshift({key,h,start:b,end:b+ms,created:now,entry:coinbasePrice,dir:sig.dir,score:sig.score,strength:sig.strength,quality:sig.quality,resolved:false,late:now-b>5000});saveLog()}
+ }
+ for(const p of predictions){if(p.h===h&&!p.resolved&&now>=p.end){p.exit=coinbasePrice;p.resolved=true;p.actual=coinbasePrice>p.entry?'UP':coinbasePrice<p.entry?'DOWN':'FLAT';p.correct=p.dir==='NEUTRAL'?p.actual==='FLAT':p.dir===p.actual; p.resolvedAt=now;saveLog()}}
+ }
+}
+function renderLog(){
+ $('logcount').textContent=predictions.length+' tracked';
+ const list=predictions.slice(0,14);$('log').innerHTML=list.length?list.map(p=>`<div class="logrow"><span class="small">${p.h.toUpperCase()}</span><div><b class="${p.dir==='UP'?'positive':p.dir==='DOWN'?'negative':'neutral'}">${p.dir}</b> · $${fmt(p.entry)}<div class="small">${fmtDate(p.start)}${p.late?' · late start':''}</div></div><span>${p.resolved?(p.correct?'<b class="positive">Correct</b>':'<b class="negative">Miss</b>'):'<span class="pill">OPEN</span>'}</span></div>`).join(''):'<div class="small">No locked predictions yet.</div>';
+}
+async function discoverMarkets(){
+ $('pmupdated').textContent='Searching…';
+ try{
+ let events=await getJson('https://gamma-api.polymarket.com/events?active=true&closed=false&limit=100&title_contains=Bitcoin');
+ if(!Array.isArray(events)||!events.length)events=await getJson('https://gamma-api.polymarket.com/events?active=true&closed=false&limit=100&title_contains=BTC');
+ const all=[];for(const ev of events||[]){for(const mk of ev.markets||[]){all.push({...mk,_event:ev})}}
+ const now=Date.now(),found={};
+ for(const h of Object.keys(horizons)){
+ const ms=horizons[h],target=h==='5m'?5:h==='15m'?15:60;
+ const candidates=all.filter(mk=>{
+ const text=((mk.question||'')+' '+(mk.groupItemTitle||'')+' '+(mk._event?.title||'')+' '+(mk.description||'')).toLowerCase();
+ const btc=/bitcoin|\bbtc\b/.test(text),updown=/up or down|higher or lower|above or below|price.*(up|down)|(up|down).*price/.test(text);
+ const end=new Date(mk.endDate||mk.endDateIso||mk._event?.endDate||0).getTime();
+ const start=new Date(mk.startDate||mk._event?.startDate||0).getTime();
+ const dur=(end-start)/60000;
+ const horizonText=h==='1h'?/(1\s*hour|60\s*min|1h\b)/.test(text):new RegExp('(?:'+target+'\\s*min|'+target+'m\\b|'+target+'-minute)').test(text);
+ const durationOk=Number.isFinite(dur)&&dur>target*.65&&dur<target*1.4;
+ const nearEnd=end>now-30000&&end<now+ms*1.6;
+ return btc&&updown&&horizonText&&(durationOk||(!start&&nearEnd))&&nearEnd&&mk.active!==false&&!mk.closed;
+ }).sort((a,b)=>(+b.liquidity||0)-(+a.liquidity||0));
+ if(candidates.length)found[h]=candidates[0];
+ }
+ marketMatches=found;await refreshMarketPrices();$('pmupdated').textContent='Checked '+fmtTime(Date.now());
+ }catch(e){$('pmupdated').textContent='Market discovery unavailable';console.warn('Polymarket',e)}
+ renderMarkets();
+}
+async function refreshMarketPrices(){
+ for(const [h,mk] of Object.entries(marketMatches)){
+ try{
+ let outcomes=Array.isArray(mk.outcomes)?mk.outcomes:JSON.parse(mk.outcomes||'[]');
+ let ids=Array.isArray(mk.clobTokenIds)?mk.clobTokenIds:JSON.parse(mk.clobTokenIds||'[]');
+ let upIndex=outcomes.findIndex(x=>/up|yes|higher/.test(String(x).toLowerCase())),dnIndex=outcomes.findIndex(x=>/down|no|lower/.test(String(x).toLowerCase()));
+ if(upIndex<0||dnIndex<0||!ids[upIndex]||!ids[dnIndex])continue;
+ const [u,d]=await Promise.all([getJson('https://clob.polymarket.com/midpoint?token_id='+encodeURIComponent(ids[upIndex])),getJson('https://clob.polymarket.com/midpoint?token_id='+encodeURIComponent(ids[dnIndex]))]);
+ mk._up=+u.mid;mk._down=+d.mid;mk._time=Date.now();mk._slug=mk._event?.slug||mk.slug;
+ }catch(e){mk._error=true}
+ }
+}
+function renderMarkets(){
+ const content=$('pmcontent');let rows='';
+ for(const h of Object.keys(horizons)){
+ const mk=marketMatches[h];if(!mk){rows+=`<div class="marketrow"><div><div class="marketname">${h.toUpperCase()} · No matching live market</div><div class="small">No exact BTC up/down contract found</div></div><span class="pill warn">NO MATCH</span><span class="small">—</span></div>`;$('pmmini-'+h).textContent='No match';continue}
+ const up=mk._up,down=mk._down,sig=signalFor(h,model);const ruleText=String(mk.description||mk._event?.description||'');const source=/chainlink/i.test(ruleText)?(/twap/i.test(ruleText)?'Chainlink BTC/USD 60s TWAP':'Chainlink BTC/USD'):/coinbase/i.test(ruleText)?'Coinbase BTC-USD':/binance/i.test(ruleText)?'Binance BTC/USDT':'Check contract rules';
+ const align=!sig||!Number.isFinite(up)?'INSUFFICIENT':(sig.dir==='UP'&&up>=.55)||(sig.dir==='DOWN'&&up<=.45)||(sig.dir==='NEUTRAL'&&up>.45&&up<.55)?'ALIGNED':'DISAGREEMENT';
+ rows+=`<div class="marketrow"><div><div class="marketname">${h.toUpperCase()} · ${esc(mk.question||mk._event?.title||'BTC market')}</div><div class="small">Settlement: ${esc(source)} · ${mk._time?'Odds updated '+fmtTime(mk._time):'Price unavailable'} · <a target="_blank" rel="noopener" href="https://polymarket.com/event/${encodeURIComponent(mk._slug||'')}">Open market ↗</a></div><div class="small">Model: ${sig?sig.dir+' · strength '+sig.strength+'/100':'insufficient data'} · ${align==='INSUFFICIENT'?'No comparison':align==='ALIGNED'?'Direction broadly aligned':'Direction differs from market odds'}</div></div><div><div class="odds uptext">${Number.isFinite(up)?pct(up):'—'}</div><div class="small">UP</div></div><div><div class="odds downtext">${Number.isFinite(down)?pct(down):'—'}</div><div class="small">DOWN</div><span class="pill ${align==='ALIGNED'?'good':align==='DISAGREEMENT'?'warn':''}">${align}</span></div></div>`;
+ $('pmmini-'+h).textContent=Number.isFinite(up)?'UP '+pct(up):'Price unavailable';
+ }
+ content.innerHTML=rows||'<div class="small">No active Polymarket BTC markets found.</div>';
+}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function sampleLiveRsi(){
+ const bars=aggregate(5),closes=bars.map(c=>c.c);
+ if(!closes.length||!Number.isFinite(coinbasePrice))return;
+ closes[closes.length-1]=coinbasePrice;
+ const value=rsi(closes,7),now=Date.now();if(value===null)return;
+ rsiHistory.push({t:now,v:value,p:coinbasePrice});while(rsiHistory.length&&rsiHistory[0].t<now-RSI_WINDOW)rsiHistory.shift();
+ $('rsi-live-value').textContent=value.toFixed(1);
+ $('rsi-live-status').textContent=value>=70?'OVERBOUGHT':value<=30?'OVERSOLD':'NEUTRAL';
+ $('rsi-live-status').className='pill '+(value>=70?'bad':value<=30?'good':'');drawRsiChart();
+}
+function detectRsiDivergence(pts){
+ const radius=12,minGap=30000,lows=[],highs=[];
+ for(let i=radius;i<pts.length-radius;i++){
+  const p=pts[i],near=pts.slice(i-radius,i+radius+1);
+  if(!Number.isFinite(p.p)||!Number.isFinite(p.v))continue;
+  if(near.every(q=>p.p<=q.p)&&near.some(q=>p.p<q.p))lows.push(p);
+  if(near.every(q=>p.p>=q.p)&&near.some(q=>p.p>q.p))highs.push(p);
+ }
+ const spaced=arr=>arr.filter((p,i)=>i===0||p.t-arr[i-1].t>=minGap);
+ const lo=spaced(lows),hi=spaced(highs),a=lo.at(-2),b=lo.at(-1),c=hi.at(-2),d=hi.at(-1);
+ const bull=a&&b&&b.p<a.p*.9997&&b.v>a.v+2.5;
+ const bear=c&&d&&d.p>c.p*1.0003&&d.v<c.v-2.5;
+ if(bull&&(!bear||b.t>d.t))return {type:'bullish',point:b,label:'↑ BULLISH DIVERGENCE'};
+ if(bear)return {type:'bearish',point:d,label:'↓ BEARISH DIVERGENCE'};
+ return null;
+}
+let reversalSetup=null;
+function startReversalSetup(marker,pts){
+ const prior=pts.filter(p=>p.t<marker.t&&p.t>=marker.t-90000);
+ if(prior.length<4)return;
+ const trigger=marker.type==='bullish'?Math.max(...prior.map(p=>p.p)):Math.min(...prior.map(p=>p.p));
+ reversalSetup={type:marker.type,t:marker.t,divergencePrice:marker.p,trigger,status:'potential'};
+}
+function updateReversalSetup(pts){
+ if(!reversalSetup)return;
+ const after=pts.filter(p=>p.t>reversalSetup.t);
+ if(!after.length)return;
+ const latest=after[after.length-1].p,s=reversalSetup;
+ if(s.type==='bullish'){
+  if(latest<s.divergencePrice*.9995)s.status='failed';
+  else if(latest>s.trigger*1.0002)s.status='confirmed';
+ }else{
+  if(latest>s.divergencePrice*1.0005)s.status='failed';
+  else if(latest<s.trigger*.9998)s.status='confirmed';
+ }
+}
+function renderReversalStatus(){
+ const el=$('reversal-status');if(!el)return;
+ if(!reversalSetup){el.textContent='REVERSAL: WAITING';el.className='pill';return}
+ const s=reversalSetup,dir=s.type==='bullish'?'BULLISH':'BEARISH';
+ el.textContent=s.status==='potential'?'POTENTIAL '+dir+' · WAITING FOR BREAK':s.status==='confirmed'?'CONFIRMED '+dir+' REVERSAL':'FAILED '+dir+' REVERSAL';
+ el.className='pill '+(s.status==='confirmed'?'good':s.status==='failed'?'bad':'warn');
+}
+function drawRsiChart(){
+ const c=$('rsi-chart');if(!c)return;const ctx=c.getContext('2d'),rect=c.getBoundingClientRect(),dpr=window.devicePixelRatio||1,w=Math.max(10,rect.width),h=Math.max(10,rect.height);
+ if(c.width!==Math.floor(w*dpr)||c.height!==Math.floor(h*dpr)){c.width=Math.floor(w*dpr);c.height=Math.floor(h*dpr)}
+ ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
+ const now=Date.now(),start=now-RSI_WINDOW,left=34,right=w-10,top=12,bottom=h-25,pw=right-left,ph=bottom-top,yy=v=>bottom-v/100*ph,xx=t=>left+(t-start)/RSI_WINDOW*pw;
+ ctx.font='10px system-ui';ctx.fillStyle='#8da0b8';ctx.strokeStyle='#26364a';ctx.lineWidth=1;
+ [0,30,50,70,100].forEach(v=>{const y=yy(v);ctx.beginPath();ctx.moveTo(left,y);ctx.lineTo(right,y);ctx.stroke();ctx.fillText(String(v),5,y+3)});
+ [0,5,10,15].forEach(m=>{const x=left+m/15*pw;ctx.setLineDash([3,4]);ctx.strokeStyle='#31445b';ctx.beginPath();ctx.moveTo(x,top);ctx.lineTo(x,bottom);ctx.stroke();ctx.setLineDash([]);ctx.fillStyle='#8da0b8';ctx.fillText(m===15?'now':(15-m)+'m',Math.min(right-19,Math.max(left,x-8)),h-7)});
+ [30,70].forEach(v=>{ctx.setLineDash([5,4]);ctx.strokeStyle=v===70?'#ff647c':'#20d69a';ctx.beginPath();ctx.moveTo(left,yy(v));ctx.lineTo(right,yy(v));ctx.stroke();ctx.setLineDash([])});
+ const pts=rsiHistory.filter(p=>p.t>=start);if(pts.length){ctx.strokeStyle='#65a9ff';ctx.lineWidth=2;ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(xx(p.t),yy(p.v)):ctx.moveTo(xx(p.t),yy(p.v)));ctx.stroke();const p=pts[pts.length-1];ctx.fillStyle='#65a9ff';ctx.beginPath();ctx.arc(xx(p.t),yy(p.v),3,0,Math.PI*2);ctx.fill();
+ const div=detectRsiDivergence(pts),badge=$('rsi-divergence');
+ if(div&&!divergenceMarkers.some(m=>m.type===div.type&&m.t===div.point.t)){
+  const marker={type:div.type,t:div.point.t,v:div.point.v,p:div.point.p,label:div.label};
+  divergenceMarkers.push(marker);
+  startReversalSetup(marker,pts);
+ }
+ // Keep each signal pinned to its original RSI sample until that sample leaves the rolling 15-minute window.
+ for(let i=divergenceMarkers.length-1;i>=0;i--)if(divergenceMarkers[i].t<start)divergenceMarkers.splice(i,1);
+ if(reversalSetup&&reversalSetup.t<start)reversalSetup=null;
+ updateReversalSetup(pts);
+ renderReversalStatus();
+ divergenceMarkers.forEach(marker=>{
+  const dx=xx(marker.t),dy=yy(marker.v),bull=marker.type==='bullish';
+  ctx.fillStyle=bull?'#20d69a':'#ff647c';ctx.font='bold 15px system-ui';ctx.textAlign='center';
+  ctx.fillText(bull?'↑':'↓',dx,Math.max(top+15,Math.min(bottom-7,dy+(bull?18:-8))));
+  ctx.font='bold 10px system-ui';ctx.textAlign=dx>right-105?'right':'left';
+  ctx.fillText(bull?'BULL DIV':'BEAR DIV',dx+(dx>right-105?-7:7),Math.max(top+10,Math.min(bottom-8,dy+(bull?30:-20))));
+ });
+ ctx.textAlign='left';
+ const latest=divergenceMarkers.at(-1);
+ if(latest){badge.textContent=latest.label+(divergenceMarkers.length>1?' · '+divergenceMarkers.length+' on chart':'');badge.className='pill '+(latest.type==='bullish'?'good':'bad')}
+ else{badge.textContent='DIVERGENCE: NONE';badge.className='pill'}
+ }else{ctx.fillStyle='#8da0b8';ctx.fillText('Waiting for live RSI samples…',left+8,top+18);$('rsi-divergence').textContent='DIVERGENCE: SCANNING'}
+}
+function drawChart(){
+ const c=$('chart'),ctx=c.getContext('2d'),rect=c.getBoundingClientRect(),dpr=window.devicePixelRatio||1,w=Math.max(10,rect.width),h=Math.max(10,rect.height);
+ if(c.width!==Math.floor(w*dpr)||c.height!==Math.floor(h*dpr)){c.width=Math.floor(w*dpr);c.height=Math.floor(h*dpr)}
+ ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
+ const arr=candles.slice(-90);if(arr.length<2){ctx.fillStyle='#8da0b8';ctx.font='12px system-ui';ctx.fillText('Waiting for candle history…',12,24);return}
+ const vals=arr.map(x=>x.c),e20s=[];for(let i=0;i<vals.length;i++)e20s.push(ema(vals.slice(0,i+1),Math.min(20,Math.max(2,Math.min(i+1,20)))));
+ let min=Math.min(...arr.map(x=>x.l)),max=Math.max(...arr.map(x=>x.h)),pad=(max-min)*.12||1;min-=pad;max+=pad;
+ const x=i=>8+i*(w-16)/(arr.length-1),y=v=>h-12-(v-min)/(max-min)*(h-24);
+ ctx.strokeStyle='#1e2c3e';ctx.lineWidth=1;for(let i=0;i<4;i++){let yy=12+i*(h-24)/3;ctx.beginPath();ctx.moveTo(0,yy);ctx.lineTo(w,yy);ctx.stroke()}
+ ctx.strokeStyle='#20d69a';ctx.lineWidth=1.8;ctx.beginPath();arr.forEach((a,i)=>{i?ctx.lineTo(x(i),y(a.c)):ctx.moveTo(x(i),y(a.c))});ctx.stroke();
+ ctx.strokeStyle='#65a9ff';ctx.lineWidth=1.3;ctx.beginPath();let started=false;for(let i=0;i<e20s.length;i++){if(e20s[i]===null)continue;started?ctx.lineTo(x(i),y(e20s[i])):ctx.moveTo(x(i),y(e20s[i]));started=true}ctx.stroke();
+ if(price){ctx.fillStyle='#dce9f8';ctx.font='10px system-ui';ctx.fillText('$'+fmt(price),8,12)}
+}
+function refreshAll(){render();lockAndResolve()}
+$('refresh').addEventListener('click',async()=>{await initCandles();await refreshBook();await discoverMarkets();refreshAll()});
+document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));b.classList.add('active');document.querySelectorAll('.hcard').forEach(x=>x.classList.toggle('selected',x.dataset.card===b.dataset.h))}));
+window.addEventListener('resize',()=>{drawChart();drawRsiChart()});
+(async()=>{
+ await initCandles();await refreshBook();connect();connectCoinbase();refreshAll();await discoverMarkets();
+ setInterval(refreshAll,1000); // UI + prediction evaluation tick; data itself updates on the websocket
+ setInterval(sampleLiveRsi,RSI_SAMPLE_MS); // live RSI chart sample every 500ms
+ setInterval(refreshBook,5000);
+ setInterval(discoverMarkets,30000); // conservative public market discovery cadence
+ setInterval(refreshMarketPrices,10000); // CLOB odds cadence, separate from UI redraw
+})();
+})();
+</script><script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+}
+</script>
+<script src="./first-touch.js"></script></body></html>+fmt(polymarketStrike):'Awaiting Polymarket strike';
+}
+
 function lockAndResolve(){
  if(!coinbasePrice)return;const now=Date.now();
  for(const [h,ms] of Object.entries(horizons)){

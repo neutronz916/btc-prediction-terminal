@@ -63,6 +63,7 @@ async function attach(r,force=false){
    if(proxy.slug)r.pmSlug=proxy.slug;
    const live=window.__btcTerminalSpot;
    if(live&&Number.isFinite(live.price)&&String(slot(live.tick||Date.now()))===r.key){const before=r.signal;recordSample(r,live.price,live.tick||Date.now());detectLiveTouch(r,live.price,live.tick||Date.now());if(!before&&r.signal)paintTouch(r)}
+   if(typeof window.__btcTerminalOnChartPrice==='function'&&live&&Number.isFinite(live.price))window.__btcTerminalOnChartPrice(live.price,live.tick||Date.now());
    save();return true;
   }
   r.strikeError=(proxy&&proxy.error)||('Vercel strike API HTTP '+response.status);

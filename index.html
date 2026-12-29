@@ -167,7 +167,26 @@ async function initCandles(){
   else throw Error('Coinbase returned only '+loaded.length+' minute candles');
  }catch(e){console.error('Both candle history sources failed',e)}
 }
-async function refreshBook(){try{const d=await getJson('https://api.binance.us/api/v3/depth?symbol=BTCUSDT&limit=5',5000);bids=d.bids.map(x=>[+x[0],+x[1]]);asks=d.asks.map(x=>[+x[0],+x[1]]);bookAt=Date.now()}catch(e){}}
+let bookSource='none',bookError='';
+async function refreshBook(){
+ const sources=[
+  {name:'Binance.US',url:'https://api.binance.us/api/v3/depth?symbol=BTCUSDT&limit=5'},
+  {name:'Binance',url:'https://api.binance.com/api/v3/depth?symbol=BTCUSDT&limit=5'},
+  {name:'Coinbase',url:'https://api.exchange.coinbase.com/products/BTC-USD/book?level=2'}
+ ];
+ for(const source of sources){
+  try{
+   const d=await getJson(source.url,5000);
+   const nextBids=(d.bids||[]).slice(0,5).map(x=>[Number(x[0]),Number(x[1])]);
+   const nextAsks=(d.asks||[]).slice(0,5).map(x=>[Number(x[0]),Number(x[1])]);
+   if(nextBids.length&&nextAsks.length&&nextBids.every(x=>x.every(Number.isFinite))&&nextAsks.every(x=>x.every(Number.isFinite))){
+    bids=nextBids;asks=nextAsks;bookAt=Date.now();bookSource=source.name;bookError='';return;
+   }
+   throw Error('Empty or invalid order book');
+  }catch(e){bookError=source.name+': '+String(e?.message||e)}
+ }
+ console.warn('All public order-book sources failed',bookError);
+}
 function ema(vals,p){if(vals.length<p)return null;let k=2/(p+1),v=vals.slice(0,p).reduce((a,b)=>a+b,0)/p;for(let i=p;i<vals.length;i++)v=vals[i]*k+v*(1-k);return v}
 function rsi(vals,p=14){if(vals.length<p+1)return null;let g=0,l=0;for(let i=vals.length-p;i<vals.length;i++){let d=vals[i]-vals[i-1];if(d>0)g+=d;else l-=d}if(l===0)return 100;return 100-100/(1+g/l)}
 function aggregate(minutes){
@@ -206,7 +225,7 @@ function renderEdge(){
  put('edge-score',e.ready?Math.round(Math.abs(e.score))+'/100':'Waiting for feeds');
  put('edge-direction',e.ready?(e.score>12?'BUYING PRESSURE':e.score< -12?'SELLING PRESSURE':'BALANCED'):'Need fresh book + trades');
  const q=$('edge-quality');if(q){q.textContent=e.ready?'LIVE INPUTS':'WARMING UP';q.className='pill '+(e.ready?'good':'warn');}
- const detail=$('edge-detail');if(detail)detail.textContent='Top-5 bid/ask notional + 60s taker CVD. ATR is 1m volatility context, not directional. '+e.tradeCount+' trades in the last 60s.';
+ const detail=$('edge-detail');if(detail)detail.textContent='Top-5 bid/ask notional · '+(e.imbalance===null?'book unavailable':bookSource+' live')+' · 60s taker CVD. ATR is 1m volatility context, not directional. '+e.tradeCount+' trades in the last 60s.';
  return e;
 }
 function calc(){

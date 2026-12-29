@@ -80,19 +80,43 @@ function pct(n){return Number.isFinite(n)?(n*100).toFixed(1)+'%':'—'}
 function safeNum(x){let n=Number(x);return Number.isFinite(n)?n:null}
 function setStatus(ok,msg){$('wsdot').className='dot '+(ok?'ok':'bad');$('wsstatus').textContent=msg}
 async function getJson(url,timeout=8000){const c=new AbortController(),t=setTimeout(()=>c.abort(),timeout);try{let r=await fetch(url,{signal:c.signal,cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);return await r.json()}finally{clearTimeout(t)}}
+let wsUrlIndex=0,coinbaseRetry=1500,coinbaseRestBusy=false;
+const binanceWsUrls=[
+ 'wss://stream.binance.us:9443/stream?streams=btcusdt@trade/btcusdt@kline_1m/btcusdt@depth5@100ms/btcusdt@ticker',
+ 'wss://stream.binance.us:443/stream?streams=btcusdt@trade/btcusdt@kline_1m/btcusdt@depth5@100ms/btcusdt@ticker'
+];
 function connect(){
- try{ws=new WebSocket('wss://stream.binance.us:9443/stream?streams=btcusdt@trade/btcusdt@kline_1m/btcusdt@depth5@100ms/btcusdt@ticker')}
- catch(e){setStatus(false,'WebSocket unavailable');scheduleReconnect();return}
- ws.onopen=()=>{wsRetry=1000;setStatus(true,'Binance indicators · Coinbase spot live')};
- ws.onmessage=e=>{try{const msg=JSON.parse(e.data),d=msg.data||msg,s=msg.stream||'';if(s.includes('@trade')){binancePrice=+d.p;lastTick=Date.now()}
- else if(s.includes('@kline_1m')){const k=d.k;upsertCandle({t:k.t,o:+k.o,h:+k.h,l:+k.l,c:+k.c,v:+k.v,q:+k.q,takerBuy:+k.V,closed:k.x})}
- else if(s.includes('@depth5')){bids=(d.b||[]).map(x=>[+x[0],+x[1]]);asks=(d.a||[]).map(x=>[+x[0],+x[1]]);bookAt=Date.now()}
- else if(s.includes('@ticker')){if(d.c)binancePrice=+d.c;if(d.P)dayChange=+d.P;if(d.v)volume=+d.v;lastTick=Date.now()}
- }catch(err){}};
- ws.onerror=()=>setStatus(false,'Feed error');
- ws.onclose=()=>{setStatus(false,'Reconnecting…');scheduleReconnect()};
+ try{
+  const url=binanceWsUrls[wsUrlIndex%binanceWsUrls.length];ws=new WebSocket(url);
+  ws.onopen=()=>{wsRetry=1000;lastBinanceMessage=Date.now();setStatus(true,'Binance indicators connected · Coinbase reconnecting if needed')};
+  ws.onmessage=e=>{lastBinanceMessage=Date.now();try{const msg=JSON.parse(e.data),d=msg.data||msg,s=msg.stream||'';
+   if(s.includes('@trade')){binancePrice=+d.p;lastTick=Date.now()}
+   else if(s.includes('@kline_1m')){const k=d.k;upsertCandle({t:k.t,o:+k.o,h:+k.h,l:+k.l,c:+k.c,v:+k.v,q:+k.q,takerBuy:+k.V,closed:k.x})}
+   else if(s.includes('@depth5')){bids=(d.b||[]).map(x=>[+x[0],+x[1]]);asks=(d.a||[]).map(x=>[+x[0],+x[1]]);bookAt=Date.now()}
+   else if(s.includes('@ticker')){if(d.c)binancePrice=+d.c;if(d.P)dayChange=+d.P;if(d.v)volume=+d.v;lastTick=Date.now()}
+  }catch(err){}};
+  ws.onerror=()=>{setStatus(false,'Binance feed error · switching connection');try{ws.close()}catch(_){}};
+  ws.onclose=()=>{wsUrlIndex=(wsUrlIndex+1)%binanceWsUrls.length;setStatus(false,'Feed disconnected · reconnecting');scheduleReconnect()};
+ }catch(e){wsUrlIndex=(wsUrlIndex+1)%binanceWsUrls.length;setStatus(false,'Feed unavailable · trying alternate port');scheduleReconnect()}
 }
-function connectCoinbase(){try{coinbaseWs=new WebSocket('wss://ws-feed.exchange.coinbase.com');coinbaseWs.onopen=()=>coinbaseWs.send(JSON.stringify({type:'subscribe',product_ids:['BTC-USD'],channels:['ticker']}));coinbaseWs.onmessage=e=>{try{const d=JSON.parse(e.data);if(d.type==='ticker'&&d.product_id==='BTC-USD'&&Number.isFinite(+d.price)){coinbasePrice=+d.price;price=coinbasePrice;coinbaseTick=Date.now()}}catch(_){}};coinbaseWs.onclose=()=>setTimeout(connectCoinbase,3000);coinbaseWs.onerror=()=>{try{coinbaseWs.close()}catch(_){}}}catch(_){setTimeout(connectCoinbase,5000)}}
+function connectCoinbase(){
+ try{
+  coinbaseWs=new WebSocket('wss://ws-feed.exchange.coinbase.com');
+  coinbaseWs.onopen=()=>{coinbaseRetry=1500;coinbaseWs.send(JSON.stringify({type:'subscribe',product_ids:['BTC-USD'],channels:['ticker','heartbeat']}))};
+  coinbaseWs.onmessage=e=>{try{const d=JSON.parse(e.data);if(d.type==='ticker'&&d.product_id==='BTC-USD'&&Number.isFinite(+d.price)){coinbasePrice=+d.price;price=coinbasePrice;coinbaseTick=Date.now()}}catch(_){}};
+  coinbaseWs.onclose=()=>{setTimeout(connectCoinbase,coinbaseRetry);coinbaseRetry=Math.min(coinbaseRetry*1.8,20000)};
+  coinbaseWs.onerror=()=>{try{coinbaseWs.close()}catch(_){}};
+ }catch(_){setTimeout(connectCoinbase,5000)}
+}
+async function refreshCoinbaseRest(){
+ if(coinbaseRestBusy)return;coinbaseRestBusy=true;
+ try{
+  let d;
+  try{d=await getJson('https://api.exchange.coinbase.com/products/BTC-USD/ticker',5000);if(Number.isFinite(+d.price)){coinbasePrice=+d.price;price=coinbasePrice;coinbaseTick=Date.now()}}
+  catch(_){const x=await getJson('https://api.coinbase.com/v2/prices/BTC-USD/spot',5000);if(Number.isFinite(+x?.data?.amount)){coinbasePrice=+x.data.amount;price=coinbasePrice;coinbaseTick=Date.now()}}
+ }catch(_){}
+ finally{coinbaseRestBusy=false}
+}
 function scheduleReconnect(){setTimeout(connect,wsRetry);wsRetry=Math.min(wsRetry*1.7,20000)}
 function upsertCandle(c){const i=candles.findIndex(x=>x.t===c.t);if(i>=0)candles[i]=c;else{candles.push(c);candles.sort((a,b)=>a.t-b.t);candles=candles.slice(-300)}}
 async function initCandles(){try{const a=await getJson('https://api.binance.us/api/v3/klines?symbol=BTCUSDT&interval=1m&limit=1000');candles=a.map(k=>({t:k[0],o:+k[1],h:+k[2],l:+k[3],c:+k[4],v:+k[5],q:+k[7],takerBuy:+k[9],closed:true}));}catch(e){console.warn('Kline history unavailable',e)}}
@@ -349,7 +373,7 @@ window.addEventListener('resize',()=>{drawChart();drawRsiChart()});
  await initCandles();await refreshBook();connect();connectCoinbase();refreshAll();await refreshPolymarketStrike();await discoverMarkets();
  setInterval(refreshAll,1000); // UI + prediction evaluation tick; data itself updates on the websocket
  setInterval(sampleLiveRsi,RSI_SAMPLE_MS); // live RSI chart sample every 500ms
- setInterval(refreshBook,5000);setInterval(refreshPolymarketStrike,5000);
+ setInterval(refreshBook,5000);setInterval(refreshPolymarketStrike,5000);setInterval(refreshCoinbaseRest,4000);
  setInterval(discoverMarkets,30000); // conservative public market discovery cadence
  setInterval(refreshMarketPrices,10000); // CLOB odds cadence, separate from UI redraw
 })();

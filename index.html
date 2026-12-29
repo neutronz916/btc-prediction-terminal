@@ -147,7 +147,7 @@ async function refreshBinanceRest(){
  finally{binanceRestBusy=false;renderFeedStatus()}
 }
 function scheduleReconnect(){setTimeout(connect,wsRetry);wsRetry=Math.min(wsRetry*1.7,20000)}
-function upsertCandle(c){const i=candles.findIndex(x=>x.t===c.t);if(i>=0)candles[i]=c;else{candles.push(c);candles.sort((a,b)=>a.t-b.t);candles=candles.slice(-300)}}
+function upsertCandle(c){const i=candles.findIndex(x=>x.t===c.t);if(i>=0)candles[i]=c;else{candles.push(c);candles.sort((a,b)=>a.t-b.t);candles=candles.slice(-1200)}}
 async function initCandles(){
  try{const a=await getJson('https://api.binance.us/api/v3/klines?symbol=BTCUSDT&interval=1m&limit=1000');candles=a.map(k=>({t:k[0],o:+k[1],h:+k[2],l:+k[3],c:+k[4],v:+k[5],q:+k[7],takerBuy:+k[9],closed:true}));if(candles.length)return}catch(e){console.warn('Binance.US candle history unavailable; trying Coinbase',e)}
  try{

@@ -116,7 +116,7 @@ async function refreshCoinbaseRest(){
   try{d=await getJson('https://api.exchange.coinbase.com/products/BTC-USD/ticker',5000);if(Number.isFinite(+d.price)){coinbasePrice=+d.price;price=coinbasePrice;coinbaseTick=Date.now()}}
   catch(_){const x=await getJson('https://api.coinbase.com/v2/prices/BTC-USD/spot',5000);if(Number.isFinite(+x?.data?.amount)){coinbasePrice=+x.data.amount;price=coinbasePrice;coinbaseTick=Date.now()}}
  }catch(_){}
- finally{coinbaseRestBusy=false}
+ finally{coinbaseRestBusy=false;if(Number.isFinite(coinbasePrice)){window.__btcTerminalSpot={price:coinbasePrice,tick:coinbaseTick||Date.now()};if(typeof window.__btcTerminalOnChartPrice==='function')window.__btcTerminalOnChartPrice(coinbasePrice,coinbaseTick||Date.now());if(typeof window.__btcTerminalOnPrice==='function')window.__btcTerminalOnPrice(coinbasePrice,coinbaseTick||Date.now());render()}}
 }
 
 function renderFeedStatus(){
@@ -145,7 +145,10 @@ async function refreshBinanceRest(){
 }
 function scheduleReconnect(){setTimeout(connect,wsRetry);wsRetry=Math.min(wsRetry*1.7,20000)}
 function upsertCandle(c){const i=candles.findIndex(x=>x.t===c.t);if(i>=0)candles[i]=c;else{candles.push(c);candles.sort((a,b)=>a.t-b.t);candles=candles.slice(-300)}}
-async function initCandles(){try{const a=await getJson('https://api.binance.us/api/v3/klines?symbol=BTCUSDT&interval=1m&limit=1000');candles=a.map(k=>({t:k[0],o:+k[1],h:+k[2],l:+k[3],c:+k[4],v:+k[5],q:+k[7],takerBuy:+k[9],closed:true}));}catch(e){console.warn('Kline history unavailable',e)}}
+async function initCandles(){
+ try{const a=await getJson('https://api.binance.us/api/v3/klines?symbol=BTCUSDT&interval=1m&limit=1000');candles=a.map(k=>({t:k[0],o:+k[1],h:+k[2],l:+k[3],c:+k[4],v:+k[5],q:+k[7],takerBuy:+k[9],closed:true}));if(candles.length)return}catch(e){console.warn('Binance.US candle history unavailable; trying Coinbase',e)}
+ try{const end=Date.now(),start=end-24*60*60*1000,a=await getJson('https://api.exchange.coinbase.com/products/BTC-USD/candles?granularity=60&start='+encodeURIComponent(new Date(start).toISOString())+'&end='+encodeURIComponent(new Date(end).toISOString()),8000);if(Array.isArray(a)&&a.length)candles=a.map(k=>({t:+k[0]*1000,o:+k[3],h:+k[2],l:+k[1],c:+k[4],v:+k[5],q:+k[5],takerBuy:+k[5]*.5,closed:true})).sort((x,y)=>x.t-y.t);else throw Error('Coinbase returned no candles')}catch(e){console.error('Both candle history sources failed',e)}
+}
 async function refreshBook(){try{const d=await getJson('https://api.binance.us/api/v3/depth?symbol=BTCUSDT&limit=5',5000);bids=d.bids.map(x=>[+x[0],+x[1]]);asks=d.asks.map(x=>[+x[0],+x[1]]);bookAt=Date.now()}catch(e){}}
 function ema(vals,p){if(vals.length<p)return null;let k=2/(p+1),v=vals.slice(0,p).reduce((a,b)=>a+b,0)/p;for(let i=p;i<vals.length;i++)v=vals[i]*k+v*(1-k);return v}
 function rsi(vals,p=14){if(vals.length<p+1)return null;let g=0,l=0;for(let i=vals.length-p;i<vals.length;i++){let d=vals[i]-vals[i-1];if(d>0)g+=d;else l-=d}if(l===0)return 100;return 100-100/(1+g/l)}
@@ -460,7 +463,7 @@ document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{doc
 $('price-range-5').addEventListener('click',()=>{priceChartRange=5;drawChart()});$('price-range-15').addEventListener('click',()=>{priceChartRange=15;drawChart()});
 window.addEventListener('resize',()=>{drawChart();drawRsiChart()});
 (async()=>{
- await initCandles();await refreshBook();connect();connectCoinbase();refreshAll();await refreshPolymarketStrike();await discoverMarkets();
+ await initCandles();await refreshBook();connect();connectCoinbase();refreshCoinbaseRest();refreshAll();await refreshPolymarketStrike();await discoverMarkets();
  setInterval(refreshAll,1000); // UI + prediction evaluation tick; data itself updates on the websocket
  setInterval(sampleLiveRsi,RSI_SAMPLE_MS); // live RSI chart sample every 500ms
  setInterval(refreshBook,5000);setInterval(refreshPolymarketStrike,5000);setInterval(refreshCoinbaseRest,4000);refreshBinanceRest();setInterval(refreshBinanceRest,5000);setInterval(renderFeedStatus,1000);

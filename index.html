@@ -104,7 +104,7 @@ function connectCoinbase(){
  try{
   coinbaseWs=new WebSocket('wss://ws-feed.exchange.coinbase.com');
   coinbaseWs.onopen=()=>{coinbaseWsUp=true;coinbaseRetry=1500;renderFeedStatus();coinbaseWs.send(JSON.stringify({type:'subscribe',product_ids:['BTC-USD'],channels:['ticker','heartbeat']}))};
-  coinbaseWs.onmessage=e=>{try{const d=JSON.parse(e.data);if(d.type==='ticker'&&d.product_id==='BTC-USD'&&Number.isFinite(+d.price)){coinbasePrice=+d.price;price=coinbasePrice;coinbaseTick=Date.now()}}catch(_){}};
+  coinbaseWs.onmessage=e=>{try{const d=JSON.parse(e.data);if(d.type==='ticker'&&d.product_id==='BTC-USD'&&Number.isFinite(+d.price)){coinbasePrice=+d.price;price=coinbasePrice;coinbaseTick=Date.now();window.__btcTerminalSpot={price:coinbasePrice,tick:coinbaseTick};if(typeof window.__btcTerminalOnPrice==='function')window.__btcTerminalOnPrice(coinbasePrice,coinbaseTick)}}catch(_){}};
   coinbaseWs.onclose=()=>{coinbaseWsUp=false;renderFeedStatus();setTimeout(connectCoinbase,coinbaseRetry);coinbaseRetry=Math.min(coinbaseRetry*1.8,20000)};
   coinbaseWs.onerror=()=>{coinbaseWsUp=false;renderFeedStatus();try{coinbaseWs.close()}catch(_){}};
  }catch(_){setTimeout(connectCoinbase,5000)}
@@ -466,7 +466,7 @@ if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(()=>{}));
 }
 </script>
-<script src="./first-touch.js?v=6"></script></body></html>+fmt(polymarketStrike):'Awaiting Polymarket strike';
+<script src="./first-touch.js?v=7"></script></body></html>+fmt(polymarketStrike):'Awaiting Polymarket strike';
 }
 
 function lockAndResolve(){

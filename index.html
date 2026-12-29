@@ -42,7 +42,22 @@
  <div class="kvitem"><div class="eyebrow">Momentum</div><div class="metric" id="momentum">—</div><div class="small">1m & 5m return</div></div>
  </div><div class="notice" id="explain">Signal explanations will appear when enough candle data is available. A model score is not a calibrated probability.</div></div>
 </section>
-<section class="two section">
+<section class="panel section" id="first-touch-engine">
+ <div class="sectionhead"><h2>$40 First-Touch Backtest · BTC 5M</h2><span class="pill warn" id="ft-status">STARTING</span></div>
+ <div class="small" style="margin-bottom:12px">Coinbase BTC-USD first-touch signal vs the official Polymarket 5-minute outcome. Read-only experiment; no orders are placed.</div>
+ <div class="kv">
+  <div class="kvitem"><div class="eyebrow">Coinbase round baseline</div><div class="metric" id="ft-base">—</div><div class="small" id="ft-round">Waiting for round</div></div>
+  <div class="kvitem"><div class="eyebrow">UP first-touch target</div><div class="metric positive" id="ft-up-target">—</div><div class="small" id="ft-up-gap">+$40.00</div></div>
+  <div class="kvitem"><div class="eyebrow">DOWN first-touch target</div><div class="metric negative" id="ft-down-target">—</div><div class="small" id="ft-down-gap">−$40.00</div></div>
+  <div class="kvitem"><div class="eyebrow">First-touch signal</div><div class="metric" id="ft-signal">WAITING</div><div class="small" id="ft-touch-time">Neither side touched</div></div>
+  <div class="kvitem"><div class="eyebrow">Polymarket resolution</div><div class="metric" id="ft-winner">PENDING</div><div class="small" id="ft-market">Finding current BTC 5M market…</div></div>
+  <div class="kvitem"><div class="eyebrow">Resolved rounds</div><div class="metric" id="ft-resolved">0</div><div class="small">First-touch rounds with official result</div></div>
+  <div class="kvitem"><div class="eyebrow">Historical accuracy</div><div class="metric" id="ft-accuracy">—</div><div class="small" id="ft-record">0 correct · 0 incorrect</div></div>
+ </div>
+ <div class="sectionhead" style="margin-top:14px"><h2>Recent first-touch rounds</h2><span class="small" id="ft-count">0 captured</span></div>
+ <div class="log" id="ft-history"><div class="small">No rounds captured yet.</div></div>
+ <div class="notice">This first version records while this page is running and stores history in this browser. GitHub Pages cannot run a collector after the page is closed or suspended. A cloud collector is needed for true 24/7 background capture; this module does not claim otherwise.</div>
+</section><section class="two section">
  <div class="panel"><div class="sectionhead"><h2>Polymarket comparison</h2><span class="small" id="pmupdated">Not yet checked</span></div><div id="pmcontent"><div class="small">Searching for active BTC up/down markets that explicitly match each horizon…</div></div><div class="small" style="margin-top:10px">Market prices are approximate implied odds. Settlement source is read from each contract's rules; Coinbase spot is a comparison, not assumed to be the settlement feed. No unrelated markets are substituted.</div></div>
  <div class="panel"><div class="sectionhead"><h2>Locked predictions</h2><span class="pill" id="logcount">0 tracked</span></div><div class="small" style="margin-bottom:8px">One prediction is recorded per interval boundary using Coinbase BTC-USD as a spot proxy; this is not the contract settlement feed. Resolved outcomes are saved on this device.</div><div class="log" id="log"><div class="small">No locked predictions yet.</div></div></div>
 </section>
@@ -117,7 +132,7 @@ function signalFor(h,m){
 }
 function nQuality(m){return m.barCount>=80&&m.bar15Count>=22&&Date.now()-coinbaseTick<5000?'GOOD':m.barCount>=25?'LIMITED':'LOW'}
 function render(){
- price=coinbasePrice;const m=calc();model=m||{};
+ price=coinbasePrice;window.__btcTerminalSpot={price:coinbasePrice,tick:coinbaseTick};const m=calc();model=m||{};
  if(price){$('spot').textContent='$'+fmt(price);$('lasttick').textContent=coinbaseTick?'Coinbase updated '+fmtTime(coinbaseTick):'Waiting for Coinbase';}
  $('daychange').textContent=dayChange===null?'24h change unavailable':fmtPct(dayChange);$('daychange').className=dayChange>=0?'positive':'negative';
  $('volume').textContent=volume?volume.toLocaleString('en-US',{maximumFractionDigits:0}):'—';
@@ -323,4 +338,4 @@ if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(()=>{}));
 }
 </script>
-</body></html>
+<script src="./first-touch.js"></script></body></html>

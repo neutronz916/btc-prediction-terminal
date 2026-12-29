@@ -233,10 +233,6 @@ function render(){
  if(m){
  $('rsi').textContent=m.rsi.toFixed(1);$('rsi').className='metric '+(m.rsi>55?'positive':m.rsi<45?'negative':'neutral');
  $('imbalance').textContent=m.imb===null?'—':(m.imb>0?'+':'')+(m.imb*100).toFixed(1)+'%';$('imbalance').className='metric '+(m.imb>0?'positive':m.imb<0?'negative':'neutral');
- $('ema').textContent=fmt(m.e9)+' / '+fmt(m.e21);$('emadetail').textContent=m.e9>m.e21?'5m trend bullish':'5m trend bearish';
- $('ema15').textContent=fmt(m.e15);$('ema15detail').textContent=price>m.e15?'Price above · bullish':'Price below · bearish';
- $('bb').textContent=fmt(m.lower)+' / '+fmt(m.upper);$('bbdetail').textContent='Mid '+fmt(m.bbmid);
- $('momentum').textContent=fmtPct(m.mom1)+' / '+fmtPct(m.mom5);
  }
  for(const [h,ms] of Object.entries(horizons)){
  const sig=signalFor(h,m);

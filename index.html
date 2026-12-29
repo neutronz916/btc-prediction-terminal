@@ -217,32 +217,36 @@ async function refreshPolymarketStrike(){
  if(strikeFetchBusy||polymarketStrikeWindow===windowKey&&polymarketStrike!==null)return;
  strikeFetchBusy=true;
  try{
-  // Primary source: Gamma's official event metadata (Chainlink priceToBeat).
   const slug='btc-updown-5m-'+windowKey;
-  let ev=null;
-  try{
-   const r=await getJson('https://gamma-api.polymarket.com/events?slug='+encodeURIComponent(slug),6000);
-   if(Array.isArray(r))ev=r[0]||null;
-  }catch(_){}
-  if(!ev){
+  const urls=[
+   'https://gamma-api.polymarket.com/events/slug/'+encodeURIComponent(slug),
+   'https://gamma-api.polymarket.com/events?slug='+encodeURIComponent(slug),
+   'https://gamma-api.polymarket.com/events/keyset?slug='+encodeURIComponent(slug)
+  ];
+  let ev=null,last='not found';
+  for(const url of urls){
    try{
-    const r=await getJson('https://gamma-api.polymarket.com/events/keyset?slug='+encodeURIComponent(slug),6000);
-    ev=Array.isArray(r)?r[0]:(r.events||[])[0]||null;
-   }catch(_){}
+    const data=await getJson(url,6000);
+    ev=Array.isArray(data)?data[0]:(data&&Array.isArray(data.events)?data.events[0]:data);
+    if(ev)break;
+   }catch(e){last=String(e&&e.message||e)}
   }
-  let meta=ev?.eventMetadata||ev?.event_metadata||null;
-  if(typeof meta==='string'){try{meta=JSON.parse(meta)}catch(_){meta=null}}
-  const gammaStrike=Number(meta?.priceToBeat);
-  if(Number.isFinite(gammaStrike)&&gammaStrike>0){
-   polymarketStrike=gammaStrike;polymarketStrikeWindow=windowKey;
-   console.info('Polymarket official Gamma priceToBeat loaded',gammaStrike);
+  let metas=[ev?.eventMetadata,ev?.event_metadata,ev?.metadata,ev?.markets?.[0]?.eventMetadata,ev?.markets?.[0]?.event_metadata];
+  let meta={};
+  for(let m of metas){if(typeof m==='string'){try{m=JSON.parse(m)}catch(_){m=null}}if(m&&typeof m==='object'){meta=m;break}}
+  const strike=Number(meta.priceToBeat??ev?.priceToBeat??ev?.markets?.[0]?.priceToBeat);
+  if(Number.isFinite(strike)&&strike>0){
+   polymarketStrike=strike;polymarketStrikeWindow=windowKey;
+   console.info('Polymarket official priceToBeat loaded',strike,slug);
   }else{
-   // Secondary source: Polymarket web endpoint. It may be blocked by browser CORS.
-   const iso=t=>new Date(t).toISOString();
-   const url='https://polymarket.com/api/crypto/crypto-price?'+new URLSearchParams({symbol:'BTC',eventStartTime:iso(start),variant:'fiveminute',endDate:iso(start+300000)});
-   const data=await getJson(url,7000),v=Number(data.openPrice);
-   if(Number.isFinite(v)&&v>0){polymarketStrike=v;polymarketStrikeWindow=windowKey;}
-   else console.warn('Polymarket strike not yet published for',slug,data);
+   console.warn('Gamma event found but official priceToBeat not present yet',slug,ev);
+   // Web endpoint fallback; retain Gamma result if this endpoint is blocked by CORS.
+   try{
+    const iso=t=>new Date(t).toISOString();
+    const url='https://polymarket.com/api/crypto/crypto-price?'+new URLSearchParams({symbol:'BTC',eventStartTime:iso(start),variant:'fiveminute',endDate:iso(start+300000)});
+    const data=await getJson(url,7000),v=Number(data.openPrice);
+    if(Number.isFinite(v)&&v>0){polymarketStrike=v;polymarketStrikeWindow=windowKey}
+   }catch(e){console.warn('Polymarket web strike fallback failed',e,'Gamma:',last)}
   }
  }catch(e){console.warn('Polymarket official strike lookup failed',e)}
  finally{strikeFetchBusy=false}

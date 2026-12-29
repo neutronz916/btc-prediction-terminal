@@ -150,7 +150,7 @@ function render(){
  const sig=signalFor(h,m);if(sig){const d=$('dir-'+h);d.textContent=sig.dir;d.className='direction '+(sig.dir==='UP'?'positive':sig.dir==='DOWN'?'negative':'neutral');
  $('score-'+h).textContent='Model strength '+sig.strength+'/100 · '+sig.quality.toLowerCase()+' data';
  $('meter-'+h).className='meter '+(sig.dir==='UP'?'up':sig.dir==='DOWN'?'down':'');$('meter-'+h).firstElementChild.style.width=sig.strength+'%';
- $('target-'+h).textContent=h==='5m'?(polymarketStrike!==null&&polymarketStrikeWindow===boundary(Date.now(),300000)/1000?'
+ $('target-'+h).textContent=h==='5m'?(polymarketStrike!==null&&polymarketStrikeWindow===boundary(Date.now(),300000)/1000?'$'+fmt(polymarketStrike):'Awaiting Polymarket strike'):'$'+fmt(price);$('close-'+h).textContent=fmtTime(nextBoundary(Date.now(),ms));
  }else{$('dir-'+h).textContent='WAITING';$('score-'+h).textContent='Need more candle data'}}
  renderMarkets();renderLog();drawChart();
 }
@@ -168,7 +168,8 @@ async function refreshPolymarketStrike(){
  }catch(e){console.warn('Polymarket reference price unavailable',e)}
  finally{strikeFetchBusy=false}
  const el=$('target-5m');
- if(el)el.textContent=polymarketStrike!==null&&polymarketStrikeWindow===windowKey?'
+ if(el)el.textContent=polymarketStrike!==null&&polymarketStrikeWindow===windowKey?'$'+fmt(polymarketStrike):'Awaiting Polymarket strike';
+}
 function lockAndResolve(){
  if(!coinbasePrice)return;const now=Date.now();
  for(const [h,ms] of Object.entries(horizons)){

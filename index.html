@@ -224,9 +224,9 @@ function calcIchimoku(now=Date.now()){
  if([tenkan,kijun,spanA,spanB,futureA,futureB].some(v=>!Number.isFinite(v)))return {ready:false,count:n,needed:22};
  const top=Math.max(spanA,spanB),bottom=Math.min(spanA,spanB),futureTop=Math.max(futureA,futureB),futureBottom=Math.min(futureA,futureB),px=Number.isFinite(live)?live:bars[last].c,position=px>top?'ABOVE':px<bottom?'BELOW':'INSIDE',cross=tenkan>kijun?'BULLISH':tenkan<kijun?'BEARISH':'FLAT',cloud=spanA>=spanB?'BULLISH':'BEARISH',futureCloud=futureA>=futureB?'BULLISH':'BEARISH',spread=tenkan-kijun;
  let priorSpread=null;for(let i=ichiSamples.length-1;i>=0;i--){if(ichiSamples[i].t<=now-5000){priorSpread=ichiSamples[i].spread;break}}
- const spreadDelta=Number.isFinite(priorSpread)?spread-priorSpread:null,spreadState=spreadDelta===null?'WARMING UP':Math.abs(spreadDelta)<0.5?'STEADY':spreadDelta>0?'WIDENING':'NARROWING';
+ const spreadDelta=Number.isFinite(priorSpread)?spread-priorSpread:null,spreadWidthDelta=Number.isFinite(priorSpread)?Math.abs(spread)-Math.abs(priorSpread):null,spreadState=spreadWidthDelta===null?'WARMING UP':Math.abs(spreadWidthDelta)<0.5?'STEADY':spreadWidthDelta>0?'WIDENING':'NARROWING';
  const score=(position==='ABOVE'?2:position==='BELOW'?-2:0)+(cross==='BULLISH'?1:cross==='BEARISH'?-1:0)+(cloud==='BULLISH'?1:-1)+(px>kijun?0.5:-0.5);
- return {ready:true,bars,tenkan,kijun,spread,spreadDelta,spreadState,spanA,spanB,futureA,futureB,top,bottom,futureTop,futureBottom,px,position,cross,cloud,futureCloud,bias:score>=2?'BULLISH':score<=-2?'BEARISH':'NEUTRAL'};
+ return {ready:true,bars,tenkan,kijun,spread,spreadDelta,spreadWidthDelta,spreadState,spanA,spanB,futureA,futureB,top,bottom,futureTop,futureBottom,px,position,cross,cloud,futureCloud,bias:score>=2?'BULLISH':score<=-2?'BEARISH':'NEUTRAL'};
 }
 function recordIchimokuSample(m,now=Date.now()){
  if(!m?.ready)return;
@@ -268,7 +268,7 @@ function renderIchimoku(){
  put('ichi-summary','Micro Ichimoku 3 / 7 / 14 · 1-minute candles · 7-bar displacement · spread feeds 5-minute scoring');
  put('ichi-tenkan',money(m.tenkan));put('ichi-kijun',money(m.kijun));
  put('ichi-spread',(m.spread>=0?'+$':'-$')+fmt(Math.abs(m.spread)));
- put('ichi-spread-note',m.spreadState==='WARMING UP'?'Building 5-second momentum':m.spreadState+' · '+(m.spreadDelta>=0?'+$':'-$')+fmt(Math.abs(m.spreadDelta))+' / 5s');
+ put('ichi-spread-note',m.spreadState==='WARMING UP'?'Building 5-second momentum':m.spreadState+' · '+(m.spreadWidthDelta>=0?'+$':'-$')+fmt(Math.abs(m.spreadWidthDelta))+' width / 5s');
  tone('ichi-spread',m.cross==='BULLISH'?'positive':m.cross==='BEARISH'?'negative':'neutral');
  put('ichi-cloud',money(m.bottom)+' – '+money(m.top));put('ichi-cloud-note','Span A '+money(m.spanA)+' · Span B '+money(m.spanB));
  put('ichi-future',money(Math.min(m.futureA,m.futureB))+' – '+money(Math.max(m.futureA,m.futureB)));

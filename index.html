@@ -259,7 +259,24 @@ function drawIchimoku(m){
  ctx.font='bold 10px system-ui';ctx.textAlign='right';ctx.fillText('LIVE $'+fmt(live),right-4,Math.max(top+11,Math.min(bottom-5,y(live)-7)));ctx.textAlign='left';
  ctx.fillStyle='#8da0b8';ctx.font='9px system-ui';ctx.fillText('1m candles · last 10m · right shade = projected cloud',left,bottom+16);
 }
-function renderIchimoku(){const m=calcIchimoku(),put=(id,v)=>{const e=$(id);if(e)e.textContent=v},tone=(id,cls)=>{const e=$(id);if(e)e.className='metric '+cls};recordIchimokuSample(m);if(!m.ready){put('ichi-status','WARMING UP');put('ichi-summary','Need '+(m.needed-m.count)+' more 1-minute candles · '+m.count+' available');return}const money=v=>'$'+fmt(v);put('ichi-status',m.bias);$('ichi-status').className='pill '+(m.bias==='BULLISH'?'good':m.bias==='BEARISH'?'bad':'warn');put('ichi-summary','Micro Ichimoku 3 / 7 / 14 · 1-minute candles · 7-bar displacement · spread feeds 5-minute scoring');put('ichi-tenkan',money(m.tenkan));put('ichi-kijun',money(m.kijun));put('ichi-spread',(m.spread>=0?'+tone('ichi-spread',m.cross==='BULLISH'?'positive':m.cross==='BEARISH'?'negative':'neutral');put('ichi-cloud',money(m.bottom)+' – '+money(m.top));put('ichi-cloud-note','Span A '+money(m.spanA)+' · Span B '+money(m.spanB));put('ichi-future',money(Math.min(m.futureA,m.futureB))+' – '+money(Math.max(m.futureA,m.futureB)));put('ichi-future-note',(m.futureA>=m.futureB?'Bullish':'Bearish')+' · projected 7 minutes ahead');tone('ichi-tenkan',m.cross==='BULLISH'?'positive':m.cross==='BEARISH'?'negative':'neutral');tone('ichi-kijun',m.cross==='BULLISH'?'positive':m.cross==='BEARISH'?'negative':'neutral');tone('ichi-cloud',m.cloud==='BULLISH'?'positive':'negative');tone('ichi-future',m.futureA>=m.futureB?'positive':'negative');put('ichi-price-position','Price '+m.position.toLowerCase()+' cloud');put('ichi-cross','Tenkan / Kijun: '+m.cross.toLowerCase()+' · spread '+m.spreadState.toLowerCase());}
+function renderIchimoku(){
+ const m=calcIchimoku(),put=(id,v)=>{const e=$(id);if(e)e.textContent=v},tone=(id,cls)=>{const e=$(id);if(e)e.className='metric '+cls};
+ recordIchimokuSample(m);
+ if(!m.ready){put('ichi-status','WARMING UP');put('ichi-summary','Need '+(m.needed-m.count)+' more 1-minute candles · '+m.count+' available');return}
+ const money=v=>'$'+fmt(v);
+ put('ichi-status',m.bias);$('ichi-status').className='pill '+(m.bias==='BULLISH'?'good':m.bias==='BEARISH'?'bad':'warn');
+ put('ichi-summary','Micro Ichimoku 3 / 7 / 14 · 1-minute candles · 7-bar displacement · spread feeds 5-minute scoring');
+ put('ichi-tenkan',money(m.tenkan));put('ichi-kijun',money(m.kijun));
+ put('ichi-spread',(m.spread>=0?'+$':'-$')+fmt(Math.abs(m.spread)));
+ put('ichi-spread-note',m.spreadState==='WARMING UP'?'Building 5-second momentum':m.spreadState+' · '+(m.spreadDelta>=0?'+$':'-$')+fmt(Math.abs(m.spreadDelta))+' / 5s');
+ tone('ichi-spread',m.cross==='BULLISH'?'positive':m.cross==='BEARISH'?'negative':'neutral');
+ put('ichi-cloud',money(m.bottom)+' – '+money(m.top));put('ichi-cloud-note','Span A '+money(m.spanA)+' · Span B '+money(m.spanB));
+ put('ichi-future',money(Math.min(m.futureA,m.futureB))+' – '+money(Math.max(m.futureA,m.futureB)));
+ put('ichi-future-note',(m.futureA>=m.futureB?'Bullish':'Bearish')+' · projected 7 minutes ahead');
+ tone('ichi-tenkan',m.cross==='BULLISH'?'positive':m.cross==='BEARISH'?'negative':'neutral');tone('ichi-kijun',m.cross==='BULLISH'?'positive':m.cross==='BEARISH'?'negative':'neutral');
+ tone('ichi-cloud',m.cloud==='BULLISH'?'positive':'negative');tone('ichi-future',m.futureA>=m.futureB?'positive':'negative');
+ put('ichi-price-position','Price '+m.position.toLowerCase()+' cloud');put('ichi-cross','Tenkan / Kijun: '+m.cross.toLowerCase()+' · spread '+m.spreadState.toLowerCase());
+}
 function calc(){
  const bars5=aggregate(5),bars15=aggregate(15),cls5=bars5.map(c=>c.c),cls15=bars15.map(c=>c.c);
  if(cls5.length<25||cls15.length<22||!price)return null;

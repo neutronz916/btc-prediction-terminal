@@ -16,9 +16,9 @@
 .ichimoku-chartbox{height:190px;position:relative;margin-top:8px}.ichimoku-chartbox canvas{width:100%;height:100%;display:block}.ichimoku-stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-top:10px}.ichimoku-stat{background:#0b1421;border:1px solid #1a293b;border-radius:9px;padding:9px;min-width:0}.ichimoku-stat .metric{font-size:14px;margin-top:4px}.ichimoku-stat .eyebrow{font-size:9px}.ichimoku-meta{display:flex;gap:12px;flex-wrap:wrap;color:var(--muted);font-size:10px;margin-top:7px}@media(max-width:760px){.ichimoku-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}</style>
 </head>
 <body><div class="wrap">
-<header class="top"><div class="brand"><div class="logo">₿</div><div><h1>BTC PREDICTION TERMINAL</h1><div class="sub">COINBASE BTC-USD + BINANCE INDICATORS × POLYMARKET</div></div></div><div class="status"><i class="dot" id="wsdot"></i><span id="wsstatus">Connecting feed…</span></div></header>
+<header class="top"><div class="brand"><div class="logo">₿</div><div><h1>BTC PREDICTION TERMINAL</h1><div class="sub">BINANCE.US BTC-USD + BINANCE INDICATORS × POLYMARKET</div></div></div><div class="status"><i class="dot" id="wsdot"></i><span id="wsstatus">Connecting feed…</span></div></header>
 <section class="pricebar">
- <div class="panel pricepanel"><div class="eyebrow">COINBASE BTC / USD · LIVE SPOT</div><div class="bigprice" id="spot">—</div><div class="small"><span id="daychange">Waiting for ticker</span> · <span id="lasttick">—</span></div></div>
+ <div class="panel pricepanel"><div class="eyebrow">BINANCE.US BTC / USD · LIVE SPOT</div><div class="bigprice" id="spot">—</div><div class="small"><span id="daychange">Waiting for ticker</span> · <span id="lasttick">—</span></div></div>
  <div class="panel"><div class="eyebrow">24h volume</div><div class="metric" id="volume">—</div><div class="small">BTC</div></div>
  <div class="panel"><div class="eyebrow">RSI (7) · 5M</div><div class="metric" id="rsi">—</div><div class="small">5-minute candles</div></div>
  <div class="panel"><div class="eyebrow">Order book imbalance</div><div class="metric" id="imbalance">—</div><div class="small">Top 5 levels · snapshot stream</div></div>
@@ -47,7 +47,7 @@
  <div class="sectionhead"><h2>$40 First-Touch Backtest · BTC 5M</h2><span class="pill warn" id="ft-status">STARTING</span></div>
  <div class="small" style="margin-bottom:12px">Polymarket official strike ± $40, monitored against live Binance.US BTC-USD. The contract itself settles using Polymarket’s stated oracle; Binance.US touch signals are a comparison proxy, not the settlement feed.</div>
  <div class="kv">
-  <div class="kvitem"><div class="eyebrow">LIVE COINBASE BTC-USD</div><div class="metric" id="ft-live-price">—</div><div class="small" id="ft-live-price-time">Waiting for live feed</div></div>
+  <div class="kvitem"><div class="eyebrow">LIVE BINANCE.US BTC-USD</div><div class="metric" id="ft-live-price">—</div><div class="small" id="ft-live-price-time">Waiting for live feed</div></div>
   <div class="kvitem"><div class="eyebrow">Polymarket official strike</div><div class="metric" id="ft-base">—</div><div class="small" id="ft-round">Waiting for round</div></div>
   <div class="kvitem"><div class="eyebrow">UP first-touch target</div><div class="metric positive" id="ft-up-target">—</div><div class="small" id="ft-up-gap">+$40.00</div></div>
   <div class="kvitem"><div class="eyebrow">DOWN first-touch target</div><div class="metric negative" id="ft-down-target">—</div><div class="small" id="ft-down-gap">−$40.00</div></div>
@@ -611,10 +611,10 @@ document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{doc
 window.addEventListener('resize',()=>{drawChart()});
 (async()=>{
  // Start live feeds and chart timers immediately; slow HTTP lookups must not block RSI sampling.
- connect();connectBinance.US();refreshBinance.USRest();
+ connect();refreshBinanceRest();
  setInterval(refreshAll,1000);
  setInterval(sampleLiveRsi,RSI_SAMPLE_MS);
- setInterval(refreshBook,5000);setInterval(refreshPolymarketStrike,5000);setInterval(refreshBinance.USRest,4000);
+ setInterval(refreshBook,5000);setInterval(refreshPolymarketStrike,5000);
  refreshBinanceRest();setInterval(refreshBinanceRest,5000);setInterval(renderFeedStatus,1000);
  setInterval(discoverMarkets,30000);setInterval(refreshMarketPrices,10000);
  initCandles().then(()=>{refreshAll();drawChart()}).catch(e=>console.error('Candle history init failed',e));

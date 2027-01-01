@@ -370,55 +370,23 @@ function nextBoundary(now,ms){return (Math.floor(now/ms)+1)*ms}
 function boundary(now,ms){return Math.floor(now/ms)*ms}
 async function refreshPolymarketStrike(){
  const start=boundary(Date.now(),300000),windowKey=start/1000;
- if(strikeFetchBusy||polymarketStrikeWindow===windowKey&&polymarketStrike!==null)return;
+ if(strikeFetchBusy||(polymarketStrikeWindow===windowKey&&polymarketStrike!==null))return;
  strikeFetchBusy=true;
  try{
-  // Same-origin Vercel proxy avoids browser CORS restrictions on Polymarket's web API.
-  try{
-   const proxy=await getJson('/api/polymarket/strike?start='+windowKey,9000);
-   const official=Number(proxy?.openPrice);
-   if(proxy?.ok&&Number.isFinite(official)&&official>0){
-    polymarketStrike=official;polymarketStrikeWindow=windowKey;
-    console.info('Polymarket official Chainlink strike loaded through Vercel',official);
-   }
-  }catch(e){console.warn('Vercel Polymarket strike proxy unavailable; trying public fallbacks',e)}
-  if(polymarketStrikeWindow!==windowKey||polymarketStrike===null){
-  const slug='btc-updown-5m-'+windowKey;
-  const urls=[
-   'https://gamma-api.polymarket.com/events/slug/'+encodeURIComponent(slug),
-   'https://gamma-api.polymarket.com/events?slug='+encodeURIComponent(slug),
-   'https://gamma-api.polymarket.com/events/keyset?slug='+encodeURIComponent(slug)
-  ];
-  let ev=null,last='not found';
-  for(const url of urls){
-   try{
-    const data=await getJson(url,6000);
-    ev=Array.isArray(data)?data[0]:(data&&Array.isArray(data.events)?data.events[0]:data);
-    if(ev)break;
-   }catch(e){last=String(e&&e.message||e)}
-  }
-  let metas=[ev?.eventMetadata,ev?.event_metadata,ev?.metadata,ev?.markets?.[0]?.eventMetadata,ev?.markets?.[0]?.event_metadata];
-  let meta={};
-  for(let m of metas){if(typeof m==='string'){try{m=JSON.parse(m)}catch(_){m=null}}if(m&&typeof m==='object'){meta=m;break}}
-  const strike=Number(meta.priceToBeat??ev?.priceToBeat??ev?.markets?.[0]?.priceToBeat);
-  if(Number.isFinite(strike)&&strike>0){
-   polymarketStrike=strike;polymarketStrikeWindow=windowKey;
-   console.info('Polymarket official priceToBeat loaded',strike,slug);
+  // Accept only a confirmed response for this exact active five-minute round.
+  const proxy=await getJson('/api/polymarket/strike?start='+windowKey,9000);
+  const official=Number(proxy?.openPrice);
+  if(proxy?.ok===true&&proxy?.verified===true&&Number(proxy?.start)===windowKey&&Number.isFinite(official)&&official>0){
+   polymarketStrike=official;
+   polymarketStrikeWindow=windowKey;
+   console.info('Confirmed Polymarket active-round strike loaded',official,proxy.source);
   }else{
-   console.warn('Gamma event found but official priceToBeat not present yet',slug,ev);
-   // Web endpoint fallback; retain Gamma result if this endpoint is blocked by CORS.
-   try{
-    const iso=t=>new Date(t).toISOString();
-    const url='https://polymarket.com/api/crypto/crypto-price?'+new URLSearchParams({symbol:'BTC',eventStartTime:iso(start),variant:'fiveminute',endDate:iso(start+300000)});
-    const data=await getJson(url,7000),v=Number(data.openPrice);
-    if(Number.isFinite(v)&&v>0){polymarketStrike=v;polymarketStrikeWindow=windowKey}
-   }catch(e){console.warn('Polymarket web strike fallback failed',e,'Gamma:',last)}
+   console.warn('Polymarket strike not confirmed for active round; retrying',proxy);
   }
-  }
- }catch(e){console.warn('Polymarket official strike lookup failed',e)}
+ }catch(e){console.warn('Polymarket active-round strike lookup failed; retrying',e)}
  finally{strikeFetchBusy=false}
  const el=$('target-5m');
- if(el)el.textContent=polymarketStrike!==null&&polymarketStrikeWindow===windowKey?'$'+fmt(polymarketStrike):'Awaiting Polymarket strike';
+ if(el)el.textContent=polymarketStrike!==null&&polymarketStrikeWindow===windowKey?'$'+fmt(polymarketStrike):'Awaiting confirmed Polymarket strike';
 }
 function lockAndResolve(){
  if(!coinbasePrice)return;const now=Date.now();
@@ -749,55 +717,23 @@ function nextBoundary(now,ms){return (Math.floor(now/ms)+1)*ms}
 function boundary(now,ms){return Math.floor(now/ms)*ms}
 async function refreshPolymarketStrike(){
  const start=boundary(Date.now(),300000),windowKey=start/1000;
- if(strikeFetchBusy||polymarketStrikeWindow===windowKey&&polymarketStrike!==null)return;
+ if(strikeFetchBusy||(polymarketStrikeWindow===windowKey&&polymarketStrike!==null))return;
  strikeFetchBusy=true;
  try{
-  // Same-origin Vercel proxy avoids browser CORS restrictions on Polymarket's web API.
-  try{
-   const proxy=await getJson('/api/polymarket/strike?start='+windowKey,9000);
-   const official=Number(proxy?.openPrice);
-   if(proxy?.ok&&Number.isFinite(official)&&official>0){
-    polymarketStrike=official;polymarketStrikeWindow=windowKey;
-    console.info('Polymarket official Chainlink strike loaded through Vercel',official);
-   }
-  }catch(e){console.warn('Vercel Polymarket strike proxy unavailable; trying public fallbacks',e)}
-  if(polymarketStrikeWindow!==windowKey||polymarketStrike===null){
-  const slug='btc-updown-5m-'+windowKey;
-  const urls=[
-   'https://gamma-api.polymarket.com/events/slug/'+encodeURIComponent(slug),
-   'https://gamma-api.polymarket.com/events?slug='+encodeURIComponent(slug),
-   'https://gamma-api.polymarket.com/events/keyset?slug='+encodeURIComponent(slug)
-  ];
-  let ev=null,last='not found';
-  for(const url of urls){
-   try{
-    const data=await getJson(url,6000);
-    ev=Array.isArray(data)?data[0]:(data&&Array.isArray(data.events)?data.events[0]:data);
-    if(ev)break;
-   }catch(e){last=String(e&&e.message||e)}
-  }
-  let metas=[ev?.eventMetadata,ev?.event_metadata,ev?.metadata,ev?.markets?.[0]?.eventMetadata,ev?.markets?.[0]?.event_metadata];
-  let meta={};
-  for(let m of metas){if(typeof m==='string'){try{m=JSON.parse(m)}catch(_){m=null}}if(m&&typeof m==='object'){meta=m;break}}
-  const strike=Number(meta.priceToBeat??ev?.priceToBeat??ev?.markets?.[0]?.priceToBeat);
-  if(Number.isFinite(strike)&&strike>0){
-   polymarketStrike=strike;polymarketStrikeWindow=windowKey;
-   console.info('Polymarket official priceToBeat loaded',strike,slug);
+  // Accept only a confirmed response for this exact active five-minute round.
+  const proxy=await getJson('/api/polymarket/strike?start='+windowKey,9000);
+  const official=Number(proxy?.openPrice);
+  if(proxy?.ok===true&&proxy?.verified===true&&Number(proxy?.start)===windowKey&&Number.isFinite(official)&&official>0){
+   polymarketStrike=official;
+   polymarketStrikeWindow=windowKey;
+   console.info('Confirmed Polymarket active-round strike loaded',official,proxy.source);
   }else{
-   console.warn('Gamma event found but official priceToBeat not present yet',slug,ev);
-   // Web endpoint fallback; retain Gamma result if this endpoint is blocked by CORS.
-   try{
-    const iso=t=>new Date(t).toISOString();
-    const url='https://polymarket.com/api/crypto/crypto-price?'+new URLSearchParams({symbol:'BTC',eventStartTime:iso(start),variant:'fiveminute',endDate:iso(start+300000)});
-    const data=await getJson(url,7000),v=Number(data.openPrice);
-    if(Number.isFinite(v)&&v>0){polymarketStrike=v;polymarketStrikeWindow=windowKey}
-   }catch(e){console.warn('Polymarket web strike fallback failed',e,'Gamma:',last)}
+   console.warn('Polymarket strike not confirmed for active round; retrying',proxy);
   }
-  }
- }catch(e){console.warn('Polymarket official strike lookup failed',e)}
+ }catch(e){console.warn('Polymarket active-round strike lookup failed; retrying',e)}
  finally{strikeFetchBusy=false}
  const el=$('target-5m');
- if(el)el.textContent=polymarketStrike!==null&&polymarketStrikeWindow===windowKey?'$'+fmt(polymarketStrike):'Awaiting Polymarket strike';
+ if(el)el.textContent=polymarketStrike!==null&&polymarketStrikeWindow===windowKey?'$'+fmt(polymarketStrike):'Awaiting confirmed Polymarket strike';
 }
 function lockAndResolve(){
  if(!coinbasePrice)return;const now=Date.now();
@@ -1128,55 +1064,23 @@ function nextBoundary(now,ms){return (Math.floor(now/ms)+1)*ms}
 function boundary(now,ms){return Math.floor(now/ms)*ms}
 async function refreshPolymarketStrike(){
  const start=boundary(Date.now(),300000),windowKey=start/1000;
- if(strikeFetchBusy||polymarketStrikeWindow===windowKey&&polymarketStrike!==null)return;
+ if(strikeFetchBusy||(polymarketStrikeWindow===windowKey&&polymarketStrike!==null))return;
  strikeFetchBusy=true;
  try{
-  // Same-origin Vercel proxy avoids browser CORS restrictions on Polymarket's web API.
-  try{
-   const proxy=await getJson('/api/polymarket/strike?start='+windowKey,9000);
-   const official=Number(proxy?.openPrice);
-   if(proxy?.ok&&Number.isFinite(official)&&official>0){
-    polymarketStrike=official;polymarketStrikeWindow=windowKey;
-    console.info('Polymarket official Chainlink strike loaded through Vercel',official);
-   }
-  }catch(e){console.warn('Vercel Polymarket strike proxy unavailable; trying public fallbacks',e)}
-  if(polymarketStrikeWindow!==windowKey||polymarketStrike===null){
-  const slug='btc-updown-5m-'+windowKey;
-  const urls=[
-   'https://gamma-api.polymarket.com/events/slug/'+encodeURIComponent(slug),
-   'https://gamma-api.polymarket.com/events?slug='+encodeURIComponent(slug),
-   'https://gamma-api.polymarket.com/events/keyset?slug='+encodeURIComponent(slug)
-  ];
-  let ev=null,last='not found';
-  for(const url of urls){
-   try{
-    const data=await getJson(url,6000);
-    ev=Array.isArray(data)?data[0]:(data&&Array.isArray(data.events)?data.events[0]:data);
-    if(ev)break;
-   }catch(e){last=String(e&&e.message||e)}
-  }
-  let metas=[ev?.eventMetadata,ev?.event_metadata,ev?.metadata,ev?.markets?.[0]?.eventMetadata,ev?.markets?.[0]?.event_metadata];
-  let meta={};
-  for(let m of metas){if(typeof m==='string'){try{m=JSON.parse(m)}catch(_){m=null}}if(m&&typeof m==='object'){meta=m;break}}
-  const strike=Number(meta.priceToBeat??ev?.priceToBeat??ev?.markets?.[0]?.priceToBeat);
-  if(Number.isFinite(strike)&&strike>0){
-   polymarketStrike=strike;polymarketStrikeWindow=windowKey;
-   console.info('Polymarket official priceToBeat loaded',strike,slug);
+  // Accept only a confirmed response for this exact active five-minute round.
+  const proxy=await getJson('/api/polymarket/strike?start='+windowKey,9000);
+  const official=Number(proxy?.openPrice);
+  if(proxy?.ok===true&&proxy?.verified===true&&Number(proxy?.start)===windowKey&&Number.isFinite(official)&&official>0){
+   polymarketStrike=official;
+   polymarketStrikeWindow=windowKey;
+   console.info('Confirmed Polymarket active-round strike loaded',official,proxy.source);
   }else{
-   console.warn('Gamma event found but official priceToBeat not present yet',slug,ev);
-   // Web endpoint fallback; retain Gamma result if this endpoint is blocked by CORS.
-   try{
-    const iso=t=>new Date(t).toISOString();
-    const url='https://polymarket.com/api/crypto/crypto-price?'+new URLSearchParams({symbol:'BTC',eventStartTime:iso(start),variant:'fiveminute',endDate:iso(start+300000)});
-    const data=await getJson(url,7000),v=Number(data.openPrice);
-    if(Number.isFinite(v)&&v>0){polymarketStrike=v;polymarketStrikeWindow=windowKey}
-   }catch(e){console.warn('Polymarket web strike fallback failed',e,'Gamma:',last)}
+   console.warn('Polymarket strike not confirmed for active round; retrying',proxy);
   }
-  }
- }catch(e){console.warn('Polymarket official strike lookup failed',e)}
+ }catch(e){console.warn('Polymarket active-round strike lookup failed; retrying',e)}
  finally{strikeFetchBusy=false}
  const el=$('target-5m');
- if(el)el.textContent=polymarketStrike!==null&&polymarketStrikeWindow===windowKey?'$'+fmt(polymarketStrike):'Awaiting Polymarket strike';
+ if(el)el.textContent=polymarketStrike!==null&&polymarketStrikeWindow===windowKey?'$'+fmt(polymarketStrike):'Awaiting confirmed Polymarket strike';
 }
 function lockAndResolve(){
  if(!coinbasePrice)return;const now=Date.now();
@@ -1507,55 +1411,23 @@ function nextBoundary(now,ms){return (Math.floor(now/ms)+1)*ms}
 function boundary(now,ms){return Math.floor(now/ms)*ms}
 async function refreshPolymarketStrike(){
  const start=boundary(Date.now(),300000),windowKey=start/1000;
- if(strikeFetchBusy||polymarketStrikeWindow===windowKey&&polymarketStrike!==null)return;
+ if(strikeFetchBusy||(polymarketStrikeWindow===windowKey&&polymarketStrike!==null))return;
  strikeFetchBusy=true;
  try{
-  // Same-origin Vercel proxy avoids browser CORS restrictions on Polymarket's web API.
-  try{
-   const proxy=await getJson('/api/polymarket/strike?start='+windowKey,9000);
-   const official=Number(proxy?.openPrice);
-   if(proxy?.ok&&Number.isFinite(official)&&official>0){
-    polymarketStrike=official;polymarketStrikeWindow=windowKey;
-    console.info('Polymarket official Chainlink strike loaded through Vercel',official);
-   }
-  }catch(e){console.warn('Vercel Polymarket strike proxy unavailable; trying public fallbacks',e)}
-  if(polymarketStrikeWindow!==windowKey||polymarketStrike===null){
-  const slug='btc-updown-5m-'+windowKey;
-  const urls=[
-   'https://gamma-api.polymarket.com/events/slug/'+encodeURIComponent(slug),
-   'https://gamma-api.polymarket.com/events?slug='+encodeURIComponent(slug),
-   'https://gamma-api.polymarket.com/events/keyset?slug='+encodeURIComponent(slug)
-  ];
-  let ev=null,last='not found';
-  for(const url of urls){
-   try{
-    const data=await getJson(url,6000);
-    ev=Array.isArray(data)?data[0]:(data&&Array.isArray(data.events)?data.events[0]:data);
-    if(ev)break;
-   }catch(e){last=String(e&&e.message||e)}
-  }
-  let metas=[ev?.eventMetadata,ev?.event_metadata,ev?.metadata,ev?.markets?.[0]?.eventMetadata,ev?.markets?.[0]?.event_metadata];
-  let meta={};
-  for(let m of metas){if(typeof m==='string'){try{m=JSON.parse(m)}catch(_){m=null}}if(m&&typeof m==='object'){meta=m;break}}
-  const strike=Number(meta.priceToBeat??ev?.priceToBeat??ev?.markets?.[0]?.priceToBeat);
-  if(Number.isFinite(strike)&&strike>0){
-   polymarketStrike=strike;polymarketStrikeWindow=windowKey;
-   console.info('Polymarket official priceToBeat loaded',strike,slug);
+  // Accept only a confirmed response for this exact active five-minute round.
+  const proxy=await getJson('/api/polymarket/strike?start='+windowKey,9000);
+  const official=Number(proxy?.openPrice);
+  if(proxy?.ok===true&&proxy?.verified===true&&Number(proxy?.start)===windowKey&&Number.isFinite(official)&&official>0){
+   polymarketStrike=official;
+   polymarketStrikeWindow=windowKey;
+   console.info('Confirmed Polymarket active-round strike loaded',official,proxy.source);
   }else{
-   console.warn('Gamma event found but official priceToBeat not present yet',slug,ev);
-   // Web endpoint fallback; retain Gamma result if this endpoint is blocked by CORS.
-   try{
-    const iso=t=>new Date(t).toISOString();
-    const url='https://polymarket.com/api/crypto/crypto-price?'+new URLSearchParams({symbol:'BTC',eventStartTime:iso(start),variant:'fiveminute',endDate:iso(start+300000)});
-    const data=await getJson(url,7000),v=Number(data.openPrice);
-    if(Number.isFinite(v)&&v>0){polymarketStrike=v;polymarketStrikeWindow=windowKey}
-   }catch(e){console.warn('Polymarket web strike fallback failed',e,'Gamma:',last)}
+   console.warn('Polymarket strike not confirmed for active round; retrying',proxy);
   }
-  }
- }catch(e){console.warn('Polymarket official strike lookup failed',e)}
+ }catch(e){console.warn('Polymarket active-round strike lookup failed; retrying',e)}
  finally{strikeFetchBusy=false}
  const el=$('target-5m');
- if(el)el.textContent=polymarketStrike!==null&&polymarketStrikeWindow===windowKey?'$'+fmt(polymarketStrike):'Awaiting Polymarket strike';
+ if(el)el.textContent=polymarketStrike!==null&&polymarketStrikeWindow===windowKey?'$'+fmt(polymarketStrike):'Awaiting confirmed Polymarket strike';
 }
 function lockAndResolve(){
  if(!coinbasePrice)return;const now=Date.now();
@@ -1886,55 +1758,23 @@ function nextBoundary(now,ms){return (Math.floor(now/ms)+1)*ms}
 function boundary(now,ms){return Math.floor(now/ms)*ms}
 async function refreshPolymarketStrike(){
  const start=boundary(Date.now(),300000),windowKey=start/1000;
- if(strikeFetchBusy||polymarketStrikeWindow===windowKey&&polymarketStrike!==null)return;
+ if(strikeFetchBusy||(polymarketStrikeWindow===windowKey&&polymarketStrike!==null))return;
  strikeFetchBusy=true;
  try{
-  // Same-origin Vercel proxy avoids browser CORS restrictions on Polymarket's web API.
-  try{
-   const proxy=await getJson('/api/polymarket/strike?start='+windowKey,9000);
-   const official=Number(proxy?.openPrice);
-   if(proxy?.ok&&Number.isFinite(official)&&official>0){
-    polymarketStrike=official;polymarketStrikeWindow=windowKey;
-    console.info('Polymarket official Chainlink strike loaded through Vercel',official);
-   }
-  }catch(e){console.warn('Vercel Polymarket strike proxy unavailable; trying public fallbacks',e)}
-  if(polymarketStrikeWindow!==windowKey||polymarketStrike===null){
-  const slug='btc-updown-5m-'+windowKey;
-  const urls=[
-   'https://gamma-api.polymarket.com/events/slug/'+encodeURIComponent(slug),
-   'https://gamma-api.polymarket.com/events?slug='+encodeURIComponent(slug),
-   'https://gamma-api.polymarket.com/events/keyset?slug='+encodeURIComponent(slug)
-  ];
-  let ev=null,last='not found';
-  for(const url of urls){
-   try{
-    const data=await getJson(url,6000);
-    ev=Array.isArray(data)?data[0]:(data&&Array.isArray(data.events)?data.events[0]:data);
-    if(ev)break;
-   }catch(e){last=String(e&&e.message||e)}
-  }
-  let metas=[ev?.eventMetadata,ev?.event_metadata,ev?.metadata,ev?.markets?.[0]?.eventMetadata,ev?.markets?.[0]?.event_metadata];
-  let meta={};
-  for(let m of metas){if(typeof m==='string'){try{m=JSON.parse(m)}catch(_){m=null}}if(m&&typeof m==='object'){meta=m;break}}
-  const strike=Number(meta.priceToBeat??ev?.priceToBeat??ev?.markets?.[0]?.priceToBeat);
-  if(Number.isFinite(strike)&&strike>0){
-   polymarketStrike=strike;polymarketStrikeWindow=windowKey;
-   console.info('Polymarket official priceToBeat loaded',strike,slug);
+  // Accept only a confirmed response for this exact active five-minute round.
+  const proxy=await getJson('/api/polymarket/strike?start='+windowKey,9000);
+  const official=Number(proxy?.openPrice);
+  if(proxy?.ok===true&&proxy?.verified===true&&Number(proxy?.start)===windowKey&&Number.isFinite(official)&&official>0){
+   polymarketStrike=official;
+   polymarketStrikeWindow=windowKey;
+   console.info('Confirmed Polymarket active-round strike loaded',official,proxy.source);
   }else{
-   console.warn('Gamma event found but official priceToBeat not present yet',slug,ev);
-   // Web endpoint fallback; retain Gamma result if this endpoint is blocked by CORS.
-   try{
-    const iso=t=>new Date(t).toISOString();
-    const url='https://polymarket.com/api/crypto/crypto-price?'+new URLSearchParams({symbol:'BTC',eventStartTime:iso(start),variant:'fiveminute',endDate:iso(start+300000)});
-    const data=await getJson(url,7000),v=Number(data.openPrice);
-    if(Number.isFinite(v)&&v>0){polymarketStrike=v;polymarketStrikeWindow=windowKey}
-   }catch(e){console.warn('Polymarket web strike fallback failed',e,'Gamma:',last)}
+   console.warn('Polymarket strike not confirmed for active round; retrying',proxy);
   }
-  }
- }catch(e){console.warn('Polymarket official strike lookup failed',e)}
+ }catch(e){console.warn('Polymarket active-round strike lookup failed; retrying',e)}
  finally{strikeFetchBusy=false}
  const el=$('target-5m');
- if(el)el.textContent=polymarketStrike!==null&&polymarketStrikeWindow===windowKey?'$'+fmt(polymarketStrike):'Awaiting Polymarket strike';
+ if(el)el.textContent=polymarketStrike!==null&&polymarketStrikeWindow===windowKey?'$'+fmt(polymarketStrike):'Awaiting confirmed Polymarket strike';
 }
 function lockAndResolve(){
  if(!coinbasePrice)return;const now=Date.now();

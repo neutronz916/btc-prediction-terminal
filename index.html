@@ -84,10 +84,10 @@ function pct(n){return Number.isFinite(n)?(n*100).toFixed(1)+'%':'—'}
 function safeNum(x){let n=Number(x);return Number.isFinite(n)?n:null}
 function setStatus(ok,msg){binanceWsUp=!!ok;renderFeedStatus()}
 async function getJson(url,timeout=8000){const c=new AbortController(),t=setTimeout(()=>c.abort(),timeout);try{let r=await fetch(url,{signal:c.signal,cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);return await r.json()}finally{clearTimeout(t)}}
-let wsUrlIndex=0,binanceWsUp=false,lastBinanceMessage=0,lastBinanceRest=0,lastTradeAt=0,binanceRestBusy=false;
+let wsUrlIndex=0,binanceWsUp=false,lastBinanceMessage=0,lastBinanceRest=0,lastRestPriceAt=0,lastTradeAt=0,binanceRestBusy=false,binancePriceBusy=false;
 const binanceWsUrls=[
- 'wss://stream.binance.us:9443/stream?streams=btcusd@trade/btcusd@kline_1m/btcusd@depth5@100ms/btcusd@ticker',
- 'wss://stream.binance.us:443/stream?streams=btcusd@trade/btcusd@kline_1m/btcusd@depth5@100ms/btcusd@ticker'
+ 'wss://stream.binance.us:443/stream?streams=btcusd@trade/btcusd@kline_1m/btcusd@depth5@100ms/btcusd@ticker',
+ 'wss://stream.binance.us:9443/stream?streams=btcusd@trade/btcusd@kline_1m/btcusd@depth5@100ms/btcusd@ticker'
 ];
 function connect(){
  try{
@@ -105,35 +105,44 @@ function connect(){
 }
 function renderFeedStatus(){
  const now=Date.now(),wsFresh=binanceWsUp&&lastTradeAt>0&&now-lastTradeAt<5000;
- const restFresh=lastBinanceRest>0&&now-lastBinanceRest<15000;
+ const restFresh=lastRestPriceAt>0&&now-lastRestPriceAt<5000;
  const dot=$('wsdot'),label=$('wsstatus');if(!dot||!label)return;
  if(wsFresh){dot.className='dot ok';label.textContent='Binance.US live · WebSocket';}
- else if(restFresh){dot.className='dot';label.textContent='Binance.US REST backup · WebSocket reconnecting';}
+ else if(restFresh){dot.className='dot';label.textContent='Binance.US live price · WebSocket reconnecting';}
  else{dot.className='dot bad';label.textContent='Binance.US feed disconnected · reconnecting';}
 }
 async function refreshBinanceRest(){
  if(binanceRestBusy)return;binanceRestBusy=true;
  try{
-  const [ks,t]=await Promise.all([
-   getJson('https://api.binance.us/api/v3/klines?symbol=BTCUSD&interval=1m&limit=3',6000),
-   getJson('https://api.binance.us/api/v3/ticker/price?symbol=BTCUSD',6000)
-  ]);
+  const ks=await getJson('https://api.binance.us/api/v3/klines?symbol=BTCUSD&interval=1m&limit=3',6000);
   if(Array.isArray(ks))for(const k of ks)upsertCandle({t:+k[0],o:+k[1],h:+k[2],l:+k[3],c:+k[4],v:+k[5],q:+k[7],takerBuy:+k[9],closed:Date.now()>+k[0]+60000});
   lastBinanceRest=Date.now();
-  const wsFresh=lastTradeAt>0&&Date.now()-lastTradeAt<3000;
-  if(t){
-   if(Number.isFinite(+t.price)&&!wsFresh){
-    const restPrice=+t.price;binancePrice=restPrice;price=restPrice;lastTick=Date.now();
-    window.__btcTerminalSpot={price:restPrice,tick:lastTick,source:'Binance.US REST last price'};
-    if(typeof window.__btcTerminalOnPrice==='function')window.__btcTerminalOnPrice(restPrice,lastTick);
-    if(typeof window.__btcTerminalOnChartPrice==='function')window.__btcTerminalOnChartPrice(restPrice,lastTick);
-   }
-   const stats=await getJson('https://api.binance.us/api/v3/ticker/24hr?symbol=BTCUSD',6000);
-   if(Number.isFinite(+stats.priceChangePercent))dayChange=+stats.priceChangePercent;
-   if(Number.isFinite(+stats.volume))volume=+stats.volume;
-  }
+  const stats=await getJson('https://api.binance.us/api/v3/ticker/24hr?symbol=BTCUSD',6000);
+  if(Number.isFinite(+stats.priceChangePercent))dayChange=+stats.priceChangePercent;
+  if(Number.isFinite(+stats.volume))volume=+stats.volume;
  }catch(e){console.warn('Binance.US REST price/candle backup failed',e)}
  finally{binanceRestBusy=false;renderFeedStatus();if(Number.isFinite(binancePrice))render()}
+}
+async function refreshBinancePrice(){
+ if(binancePriceBusy)return;binancePriceBusy=true;
+ try{
+  const t=await getJson('https://api.binance.us/api/v3/ticker/price?symbol=BTCUSD',2500);
+  const restPrice=Number(t&&t.price),now=Date.now();
+  if(Number.isFinite(restPrice)&&restPrice>0){
+   lastRestPriceAt=now;
+   const wsFresh=lastTradeAt>0&&now-lastTradeAt<3000;
+   if(!wsFresh){
+    binancePrice=restPrice;price=restPrice;lastTick=now;
+    window.__btcTerminalSpot={price:restPrice,tick:now,source:'Binance.US REST 1s fallback'};
+    const spotEl=$('spot'),tickEl=$('lasttick');
+    if(spotEl)spotEl.textContent=String.fromCharCode(36)+fmt(restPrice);
+    if(tickEl)tickEl.textContent='Binance.US updated '+fmtTime(now);
+    if(typeof window.__btcTerminalOnPrice==='function')window.__btcTerminalOnPrice(restPrice,now);
+    if(typeof window.__btcTerminalOnChartPrice==='function')window.__btcTerminalOnChartPrice(restPrice,now);
+   }
+  }
+ }catch(e){console.warn('Binance.US 1s price fallback failed',e)}
+ finally{binancePriceBusy=false;renderFeedStatus()}
 }
 function scheduleReconnect(){setTimeout(connect,wsRetry);wsRetry=Math.min(wsRetry*1.7,20000)}
 function upsertCandle(c){const i=candles.findIndex(x=>x.t===c.t);if(i>=0)candles[i]=c;else{candles.push(c);candles.sort((a,b)=>a.t-b.t);candles=candles.slice(-1200)}}
@@ -616,7 +625,7 @@ window.addEventListener('resize',()=>{drawChart()});
  setInterval(refreshAll,1000);
  setInterval(sampleLiveRsi,RSI_SAMPLE_MS);
  setInterval(refreshBook,5000);setInterval(refreshPolymarketStrike,5000);
- refreshBinanceRest();setInterval(refreshBinanceRest,5000);setInterval(renderFeedStatus,1000);
+ refreshBinancePrice();setInterval(refreshBinancePrice,1000);refreshBinanceRest();setInterval(refreshBinanceRest,5000);setInterval(renderFeedStatus,1000);
  setInterval(discoverMarkets,30000);setInterval(refreshMarketPrices,10000);
  initCandles().then(()=>{refreshAll();drawChart()}).catch(e=>console.error('Candle history init failed',e));
  refreshBook();refreshPolymarketStrike();discoverMarkets();

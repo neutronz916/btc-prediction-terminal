@@ -139,8 +139,8 @@ async function refreshBinanceRest(){
   const now=Date.now(),primaryFresh=(coinbaseLastMessage>0&&now-coinbaseLastMessage<5000)||(krakenLastMessage>0&&now-krakenLastMessage<5000),wsFresh=primaryFresh||(lastTradeAt>0&&now-lastTradeAt<3000);
   if(t){
    if(Number.isFinite(+t.price)&&!wsFresh){
-    const restPrice=+t.price;binancePrice=restPrice;price=restPrice;lastTick=Date.now();
-    window.__btcTerminalSpot={price:restPrice,tick:lastTick,source:'Binance.US REST last price'};
+    const restPrice=+t.price;binancePrice=restPrice;price=restPrice;lastTick=Date.now();livePriceSource='Binance.US REST';
+    window.__btcTerminalSpot={price:restPrice,tick:lastTick,source:livePriceSource};
     if(typeof window.__btcTerminalOnPrice==='function')window.__btcTerminalOnPrice(restPrice,lastTick);
     if(typeof window.__btcTerminalOnChartPrice==='function')window.__btcTerminalOnChartPrice(restPrice,lastTick);
    }

@@ -86,8 +86,8 @@ function setStatus(ok,msg){binanceWsUp=!!ok;renderFeedStatus()}
 async function getJson(url,timeout=8000){const c=new AbortController(),t=setTimeout(()=>c.abort(),timeout);try{let r=await fetch(url,{signal:c.signal,cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);return await r.json()}finally{clearTimeout(t)}}
 let wsUrlIndex=0,binanceWsUp=false,lastBinanceMessage=0,lastBinanceRest=0,lastTradeAt=0,binanceRestBusy=false;
 const binanceWsUrls=[
- 'wss://stream.binance.us:9443/stream?streams=btcusdt@trade/btcusdt@kline_1m/btcusdt@depth5@100ms/btcusdt@ticker',
- 'wss://stream.binance.us:443/stream?streams=btcusdt@trade/btcusdt@kline_1m/btcusdt@depth5@100ms/btcusdt@ticker'
+ 'wss://stream.binance.us:9443/stream?streams=btcusd@trade/btcusd@kline_1m/btcusd@depth5@100ms/btcusd@ticker',
+ 'wss://stream.binance.us:443/stream?streams=btcusd@trade/btcusd@kline_1m/btcusd@depth5@100ms/btcusd@ticker'
 ];
 function connect(){
  try{
@@ -115,8 +115,8 @@ async function refreshBinanceRest(){
  if(binanceRestBusy)return;binanceRestBusy=true;
  try{
   const [ks,t]=await Promise.all([
-   getJson('https://api.binance.us/api/v3/klines?symbol=BTCUSDT&interval=1m&limit=3',6000),
-   getJson('https://api.binance.us/api/v3/ticker/price?symbol=BTCUSDT',6000)
+   getJson('https://api.binance.us/api/v3/klines?symbol=BTCUSD&interval=1m&limit=3',6000),
+   getJson('https://api.binance.us/api/v3/ticker/price?symbol=BTCUSD',6000)
   ]);
   if(Array.isArray(ks))for(const k of ks)upsertCandle({t:+k[0],o:+k[1],h:+k[2],l:+k[3],c:+k[4],v:+k[5],q:+k[7],takerBuy:+k[9],closed:Date.now()>+k[0]+60000});
   lastBinanceRest=Date.now();
@@ -128,7 +128,7 @@ async function refreshBinanceRest(){
     if(typeof window.__btcTerminalOnPrice==='function')window.__btcTerminalOnPrice(restPrice,lastTick);
     if(typeof window.__btcTerminalOnChartPrice==='function')window.__btcTerminalOnChartPrice(restPrice,lastTick);
    }
-   const stats=await getJson('https://api.binance.us/api/v3/ticker/24hr?symbol=BTCUSDT',6000);
+   const stats=await getJson('https://api.binance.us/api/v3/ticker/24hr?symbol=BTCUSD',6000);
    if(Number.isFinite(+stats.priceChangePercent))dayChange=+stats.priceChangePercent;
    if(Number.isFinite(+stats.volume))volume=+stats.volume;
   }
@@ -138,7 +138,7 @@ async function refreshBinanceRest(){
 function scheduleReconnect(){setTimeout(connect,wsRetry);wsRetry=Math.min(wsRetry*1.7,20000)}
 function upsertCandle(c){const i=candles.findIndex(x=>x.t===c.t);if(i>=0)candles[i]=c;else{candles.push(c);candles.sort((a,b)=>a.t-b.t);candles=candles.slice(-1200)}}
 async function initCandles(){
- try{const a=await getJson('https://api.binance.us/api/v3/klines?symbol=BTCUSDT&interval=1m&limit=1000');candles=a.map(k=>({t:k[0],o:+k[1],h:+k[2],l:+k[3],c:+k[4],v:+k[5],q:+k[7],takerBuy:+k[9],closed:true}));if(candles.length)return}catch(e){console.warn('Binance.US candle history unavailable; trying Binance.US',e)}
+ try{const a=await getJson('https://api.binance.us/api/v3/klines?symbol=BTCUSD&interval=1m&limit=1000');candles=a.map(k=>({t:k[0],o:+k[1],h:+k[2],l:+k[3],c:+k[4],v:+k[5],q:+k[7],takerBuy:+k[9],closed:true}));if(candles.length)return}catch(e){console.warn('Binance.US candle history unavailable; trying Binance.US',e)}
  try{
   // Binance.US caps candle responses at 300 rows. Page backward in 1m chunks
   // so the 15m model has enough history even when Binance.US is unavailable.
@@ -156,7 +156,7 @@ async function initCandles(){
   else throw Error('Binance.US returned only '+loaded.length+' minute candles');
  }catch(e){console.error('Both candle history sources failed',e)}
 }
-async function refreshBook(){try{const d=await getJson('https://api.binance.us/api/v3/depth?symbol=BTCUSDT&limit=5',5000);bids=d.bids.map(x=>[+x[0],+x[1]]);asks=d.asks.map(x=>[+x[0],+x[1]]);bookAt=Date.now()}catch(e){}}
+async function refreshBook(){try{const d=await getJson('https://api.binance.us/api/v3/depth?symbol=BTCUSD&limit=5',5000);bids=d.bids.map(x=>[+x[0],+x[1]]);asks=d.asks.map(x=>[+x[0],+x[1]]);bookAt=Date.now()}catch(e){}}
 function ema(vals,p){if(vals.length<p)return null;let k=2/(p+1),v=vals.slice(0,p).reduce((a,b)=>a+b,0)/p;for(let i=p;i<vals.length;i++)v=vals[i]*k+v*(1-k);return v}
 function rsi(vals,p=14){if(vals.length<p+1)return null;let g=0,l=0;for(let i=vals.length-p;i<vals.length;i++){let d=vals[i]-vals[i-1];if(d>0)g+=d;else l-=d}if(l===0)return 100;return 100-100/(1+g/l)}
 function aggregate(minutes){

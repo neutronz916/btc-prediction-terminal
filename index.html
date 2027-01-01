@@ -659,46 +659,45 @@ function draw15mChart(){
  const ctx=c.getContext('2d'),rect=c.getBoundingClientRect(),dpr=window.devicePixelRatio||1,w=Math.max(10,rect.width),h=Math.max(10,rect.height);
  if(c.width!==Math.floor(w*dpr)||c.height!==Math.floor(h*dpr)){c.width=Math.floor(w*dpr);c.height=Math.floor(h*dpr)}
  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
- const now=Date.now(),m=calcIchimoku15m(now),five=aggregate(5).map(b=>({...b}));
- const live=Number.isFinite(binancePrice)&&binancePrice>0?binancePrice:price,bucket5=Math.floor(now/300000)*300000,last5=five.at(-1);
- if(Number.isFinite(live)&&live>0&&last5&&last5.t===bucket5){last5.h=Math.max(last5.h,live);last5.l=Math.min(last5.l,live);last5.c=live;}
- const left=62,right=w-9,top=14,bottom=h-28;
- if(!m.ready){ctx.fillStyle='#8da0b8';ctx.font='12px system-ui';ctx.fillText('15-minute cloud warming up · '+m.count+'/'+m.needed+' candles',left,top+18);$('ichi15-status').textContent='WARMING UP';$('ichi15-summary').textContent='Loading additional historical candles for the 15-minute cloud';return;}
- const all=m.bars,offset=Math.max(0,all.length-64),bars=all.slice(offset),start=bars[0].t,end=bars.at(-1).t+27*900000,span=right-left,x=t=>left+(t-start)/(end-start)*span;
- const lines=[];for(let i=25;i<five.length;i++){const q=five[i],tn=ichimokuMid(five,i,9),kj=ichimokuMid(five,i,26);if(Number.isFinite(tn)&&Number.isFinite(kj)&&q.t>=start-15*60000&&q.t<=bars.at(-1).t+15*60000)lines.push({t:q.t+150000,tenkan:tn,kijun:kj});}
+ const now=Date.now(),m=calcIchimoku15m(now),one=aggregate(1).map(b=>({...b})),five=aggregate(5).map(b=>({...b}));
+ const roundStart=Math.floor(now/900000)*900000,roundEnd=roundStart+900000;
+ const live=Number.isFinite(binancePrice)&&binancePrice>0?binancePrice:price,bucket1=Math.floor(now/60000)*60000,last1=one.at(-1);
+ if(Number.isFinite(live)&&live>0){
+  if(last1&&last1.t===bucket1){last1.h=Math.max(last1.h,live);last1.l=Math.min(last1.l,live);last1.c=live;}
+  else if(bucket1>=roundStart&&bucket1<roundEnd)one.push({t:bucket1,o:last1?.c??live,h:live,l:live,c:live,v:0,takerBuy:0});
+ }
+ const bars=one.filter(b=>b.t>=roundStart&&b.t<roundEnd),left=62,right=w-9,top=14,bottom=h-28,span=right-left;
+ const x=t=>left+(t-roundStart)/(roundEnd-roundStart)*span;
+ if(!bars.length){ctx.fillStyle='#8da0b8';ctx.font='12px system-ui';ctx.fillText('Waiting for 1-minute candles…',left,top+18);$('ichi15-status').textContent='WAITING';return;}
+ const lines=[];for(let i=25;i<five.length;i++){const q=five[i],tn=ichimokuMid(five,i,9),kj=ichimokuMid(five,i,26);if(Number.isFinite(tn)&&Number.isFinite(kj)&&q.t>=roundStart-300000&&q.t<roundEnd)lines.push({t:q.t+150000,tenkan:tn,kijun:kj});}
  const vals=bars.flatMap(b=>[b.h,b.l]);for(const p of lines)vals.push(p.tenkan,p.kijun);
- for(let j=Math.max(77,offset+26);j<all.length;j++){const a=(ichimokuMid(all,j-26,9)+ichimokuMid(all,j-26,26))/2,b=ichimokuMid(all,j-26,52);if(Number.isFinite(a)&&Number.isFinite(b)){vals.push(a,b);}}
- vals.push(m.futureTop,m.futureBottom);let min=Math.min(...vals),max=Math.max(...vals),pad=Math.max((max-min)*.12,15);min-=pad;max+=pad;const y=v=>bottom-(v-min)/(max-min)*(bottom-top);
+ if(m.ready)vals.push(m.top,m.bottom,m.futureTop,m.futureBottom);
+ const livePx=Number.isFinite(live)&&live>0?live:bars.at(-1).c;vals.push(livePx);
+ let min=Math.min(...vals),max=Math.max(...vals),pad=Math.max((max-min)*.14,12);min-=pad;max+=pad;const y=v=>bottom-(v-min)/(max-min)*(bottom-top);
  ctx.font='10px system-ui';ctx.strokeStyle='#1e2c3e';ctx.fillStyle='#8da0b8';
  for(let q=0;q<5;q++){const v=max-(max-min)*q/4,yy=y(v);ctx.beginPath();ctx.moveTo(left,yy);ctx.lineTo(right,yy);ctx.stroke();ctx.fillText('$'+v.toLocaleString('en-US',{maximumFractionDigits:0}),3,yy+3);}
- // Draw the historical 15m cloud at its correct 26-candle displacement.
- for(let j=Math.max(77,offset);j<all.length;j++){
-  const a=(ichimokuMid(all,j-26,9)+ichimokuMid(all,j-26,26))/2,b=ichimokuMid(all,j-26,52);
-  if(!Number.isFinite(a)||!Number.isFinite(b))continue;
-  const xx=x(all[j].t),nx=x(all[j].t+900000);if(nx<left||xx>right)continue;
-  ctx.fillStyle=a>=b?'rgba(32,214,154,.18)':'rgba(255,100,124,.18)';
-  ctx.fillRect(Math.max(left,xx),Math.min(y(a),y(b)),Math.max(1,Math.min(right,nx)-Math.max(left,xx)),Math.max(1,Math.abs(y(a)-y(b))));
- }
- const candleW=Math.max(2,Math.min(8,(right-left)/bars.length*.55));
+ // 15-minute Ichimoku cloud is held as a higher-timeframe zone behind the 1-minute candles.
+ if(m.ready){ctx.fillStyle=m.cloud==='BULLISH'?'rgba(32,214,154,.14)':'rgba(255,100,124,.14)';ctx.fillRect(left,Math.min(y(m.top),y(m.bottom)),span,Math.max(1,Math.abs(y(m.top)-y(m.bottom))));}
+ const candleW=Math.max(3,Math.min(13,span/15*.52));
  for(const b of bars){
-  const xx=x(b.t+450000),up=b.c>=b.o,color=up?'#20d69a':'#ff647c';
+  const xx=x(b.t+30000),up=b.c>=b.o,color=up?'#20d69a':'#ff647c';
   ctx.strokeStyle=color;ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(xx,y(b.h));ctx.lineTo(xx,y(b.l));ctx.stroke();
-  ctx.fillStyle=color;const yo=y(b.o),yc=y(b.c);ctx.fillRect(xx-candleW/2,Math.min(yo,yc),candleW,Math.max(1.5,Math.abs(yc-yo)));
+  ctx.fillStyle=color;const yo=y(b.o),yc=y(b.c);ctx.fillRect(xx-candleW/2,Math.min(yo,yc),candleW,Math.max(2,Math.abs(yc-yo)));
  }
  const drawLine=(key,color)=>{if(lines.length<2)return;ctx.strokeStyle=color;ctx.lineWidth=2.2;ctx.lineJoin='round';ctx.beginPath();lines.forEach((p,i)=>i?ctx.lineTo(x(p.t),y(p[key])):ctx.moveTo(x(p.t),y(p[key])));ctx.stroke();};
  drawLine('tenkan','#65a9ff');drawLine('kijun','#f5bf55');
- const fx=x(bars.at(-1).t+26*900000),futureX=x(bars.at(-1).t+27*900000);
- ctx.fillStyle=m.futureCloud==='BULLISH'?'rgba(32,214,154,.24)':'rgba(255,100,124,.24)';
- ctx.fillRect(fx,Math.min(y(m.futureTop),y(m.futureBottom)),Math.max(1,futureX-fx),Math.max(1,Math.abs(y(m.futureTop)-y(m.futureBottom))));
+ // Mark the active 15-minute round and its one-minute candle slots.
+ ctx.strokeStyle='rgba(245,191,85,.45)';ctx.setLineDash([3,4]);ctx.beginPath();ctx.moveTo(x(Math.floor(now/60000)*60000),top);ctx.lineTo(x(Math.floor(now/60000)*60000),bottom);ctx.stroke();ctx.setLineDash([]);
+ ctx.fillStyle='#8da0b8';ctx.font='10px system-ui';ctx.fillText(fmtTime(roundStart),left,bottom+17);ctx.textAlign='right';ctx.fillText(fmtTime(roundEnd),right,bottom+17);ctx.textAlign='left';
  const p=lines.at(-1),spread=p?p.tenkan-p.kijun:null,money=v=>Number.isFinite(v)?'$'+fmt(v):'—';
- $('ichi15-status').textContent=m.cloud+' CLOUD';$('ichi15-summary').textContent='15M '+money(m.price)+' · '+m.position+' CLOUD · projected '+m.futureCloud;
+ $('ichi15-status').textContent=m.ready?m.cloud+' CLOUD':'15M CLOUD WARMING UP';
+ $('ichi15-summary').textContent='1M candles · 15-minute window · resets '+fmtTime(roundEnd)+' · '+(m.ready?m.position+' cloud':'cloud warming up');
  $('ichi15-tenkan').textContent=money(p?.tenkan);$('ichi15-kijun').textContent=money(p?.kijun);
  $('ichi15-spread').textContent=Number.isFinite(spread)?(spread>=0?'+':'−')+'$'+fmt(Math.abs(spread)):'—';
  $('ichi15-cross').textContent=Number.isFinite(spread)?(spread>0?'5M Tenkan above Kijun':spread<0?'5M Tenkan below Kijun':'5M Tenkan equals Kijun'):'Waiting for 5M overlay';
- $('ichi15-cloud').textContent=money(m.bottom)+' – '+money(m.top);
- $('ichi15-future').textContent=money(m.futureBottom)+' – '+money(m.futureTop);$('ichi15-position').textContent=m.position;$('ichi15-line-bias').textContent=Number.isFinite(spread)?(spread>0?'BULLISH':spread<0?'BEARISH':'NEUTRAL'):'—';
-}
-function drawChart(){
+ $('ichi15-cloud').textContent=m.ready?money(m.bottom)+' – '+money(m.top):'Warming up';
+ $('ichi15-future').textContent=m.ready?money(m.futureBottom)+' – '+money(m.futureTop):'Warming up';$('ichi15-position').textContent=m.ready?m.position:'—';$('ichi15-line-bias').textContent=Number.isFinite(spread)?(spread>0?'BULLISH':spread<0?'BEARISH':'NEUTRAL'):'—';
+}function drawChart(){
  const c=$('chart');if(!c)return;const ctx=c.getContext('2d'),rect=c.getBoundingClientRect(),dpr=window.devicePixelRatio||1,w=Math.max(10,rect.width),h=Math.max(10,rect.height);
  if(c.width!==Math.floor(w*dpr)||c.height!==Math.floor(h*dpr)){c.width=Math.floor(w*dpr);c.height=Math.floor(h*dpr)}ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
  const now=Date.now(),start=syncPriceChartRound(now),end=start+PRICE_ROUND_MS,ticks=livePriceSamples.filter(a=>a.t>=start&&a.t<end&&a.t<=now),touch=window.__btcTerminalFirstTouch?window.__btcTerminalFirstTouch():null,strike=touch&&touch.verified===true&&Number.isFinite(touch.base)?touch.base:null,verified=!!(touch&&touch.verified===true);

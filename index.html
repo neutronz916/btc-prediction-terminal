@@ -696,7 +696,7 @@ function draw15mChart(){
  $('ichi15-spread').textContent=Number.isFinite(spread)?(spread>=0?'+':'−')+'$'+fmt(Math.abs(spread)):'—';
  $('ichi15-cross').textContent=Number.isFinite(spread)?(spread>0?'5M Tenkan above Kijun':spread<0?'5M Tenkan below Kijun':'5M Tenkan equals Kijun'):'Waiting for 5M overlay';
  $('ichi15-cloud').textContent=money(m.bottom)+' – '+money(m.top);
- $('ichi15-projected').textContent=money(m.futureBottom)+' – '+money(m.futureTop);
+ $('ichi15-future').textContent=money(m.futureBottom)+' – '+money(m.futureTop);$('ichi15-position').textContent=m.position;$('ichi15-line-bias').textContent=Number.isFinite(spread)?(spread>0?'BULLISH':spread<0?'BEARISH':'NEUTRAL'):'—';
 }
 function drawChart(){
  const c=$('chart');if(!c)return;const ctx=c.getContext('2d'),rect=c.getBoundingClientRect(),dpr=window.devicePixelRatio||1,w=Math.max(10,rect.width),h=Math.max(10,rect.height);

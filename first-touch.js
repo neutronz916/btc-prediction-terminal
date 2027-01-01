@@ -46,33 +46,27 @@ function retryDelay(attempt){
  return 30000;
 }
 async function attach(r,force=false){
- if(!force&&Number.isFinite(r.base)&&r.strikeVerified)return true;
- if(busy)return false;
- busy=true;
- r.strikeAttempts=(r.strikeAttempts||0)+1;
- r.lastStrikeAttemptAt=Date.now();
- try{
-  const start=Math.floor(r.start/1000);
-  const response=await fetch('/api/polymarket/strike?start='+start,{cache:'no-store'});
-  const proxy=await response.json();
-  if(response.ok&&proxy&&proxy.ok&&Number.isFinite(Number(proxy.openPrice))&&Number(proxy.openPrice)>0){
-   r.pmTarget=Number(proxy.openPrice);r.base=r.pmTarget;r.upTarget=r.base+STEP;r.downTarget=r.base-STEP;r.strikeVerified=proxy.verified===true;r.strikeProvisional=!r.strikeVerified;
-   r.referenceSource=proxy.source||'Polymarket official Chainlink reference';
-   r.strikeFetchedAt=Date.now();r.strikeError=null;r.nextStrikeRetryAt=null;
-   if(proxy.question)r.question=proxy.question;
-   if(proxy.slug)r.pmSlug=proxy.slug;
-   const live=window.__btcTerminalSpot;
-   if(live&&Number.isFinite(live.price)&&String(slot(live.tick||Date.now()))===r.key){const before=r.signal;recordSample(r,live.price,live.tick||Date.now());detectLiveTouch(r,live.price,live.tick||Date.now());if(!before&&r.signal)paintTouch(r)}
-   if(typeof window.__btcTerminalOnChartPrice==='function'&&live&&Number.isFinite(live.price))window.__btcTerminalOnChartPrice(live.price,live.tick||Date.now());
-   save();return true;
-  }
-  r.strikeError=(proxy&&proxy.error)||('Vercel strike API HTTP '+response.status);
- }catch(e){r.strikeError=String(e&&e.message||e)}
- finally{
-  r.nextStrikeRetryAt=Date.now()+retryDelay(r.strikeAttempts||1);
-  save();busy=false;
+ if(!r)return false;
+ const start=Math.floor(r.start/1000);
+ if(!force&&r.strikeVerified&&r.strikeWindow===start)return true;
+ const shared=window.__btcTerminalPolymarketStrike;
+ if(!shared||shared.verified!==true||Number(shared.start)!==start||!Number.isFinite(Number(shared.price))){
+  r.strikeError='Waiting for main terminal to confirm this round\'s Polymarket strike';
+  r.nextStrikeRetryAt=Date.now()+1000;
+  return false;
  }
- return false;
+ const base=Number(shared.price);
+ if(!Number.isFinite(base)||base<=0)return false;
+ r.pmTarget=base;r.base=base;r.upTarget=base+STEP;r.downTarget=base-STEP;
+ r.strikeVerified=true;r.strikeProvisional=false;r.strikeWindow=start;
+ r.referenceSource=shared.source||'Polymarket confirmed active-round strike';
+ r.strikeFetchedAt=shared.updatedAt||Date.now();r.strikeError=null;r.nextStrikeRetryAt=null;
+ const live=window.__btcTerminalSpot;
+ if(live&&Number.isFinite(live.price)&&String(slot(live.tick||Date.now()))===r.key){
+  const before=r.signal;recordSample(r,live.price,live.tick||Date.now());detectLiveTouch(r,live.price,live.tick||Date.now());
+  if(!before&&r.signal)paintTouch(r);
+ }
+ save();return true;
 }
 function recordSample(r,p,t){
  if(!Number.isFinite(p)||t<r.start||t>r.end)return;
@@ -111,7 +105,19 @@ async function resolve(r){
  }catch{}
 }
 function render(){const now=Date.now(),feed=window.__btcTerminalSpot||{},spot=feed.price,tick=feed.tick,s=slot(now);
-if(!active||active.key!==String(s)){active=rounds.find(r=>r.key===String(s))||null;if(!active&&Number.isFinite(spot)){active=makeRound(s,spot,tick||now);rounds.unshift(active);rounds=rounds.slice(0,1000);save();attach(active)}}
+if(!active||active.key!==String(s)){
+ active=rounds.find(r=>r.key===String(s))||null;
+ if(active){
+  // Discard any strike saved by an older app version; reload it from the shared, verified feed.
+  active.base=null;active.pmTarget=null;active.upTarget=null;active.downTarget=null;
+  active.strikeVerified=false;active.strikeProvisional=false;active.strikeWindow=null;
+  active.signal=null;active.touchPrice=null;active.touchTime=null;active.detectionLatencyMs=null;
+ }
+ if(!active&&Number.isFinite(spot)){
+  active=makeRound(s,spot,tick||now);rounds.unshift(active);rounds=rounds.slice(0,1000);save();
+ }
+ if(active)attach(active,true);
+}
 if(!active){status('WAITING FOR COINBASE','warn');return}
 if(Number.isFinite(spot)&&now>=active.start&&now<=active.end){
  if(active.lastSeenAt&&now-active.lastSeenAt>2500)active.trackingGap=true;
@@ -146,17 +152,22 @@ function onPriceTick(price,tick){
  const s=slot(now);
  if(!active||active.key!==String(s)){
   active=rounds.find(r=>r.key===String(s))||null;
+  if(active){
+   active.base=null;active.pmTarget=null;active.upTarget=null;active.downTarget=null;
+   active.strikeVerified=false;active.strikeProvisional=false;active.strikeWindow=null;
+   active.signal=null;active.touchPrice=null;active.touchTime=null;active.detectionLatencyMs=null;
+  }
   if(!active){
    active=makeRound(s,price,now);rounds.unshift(active);rounds=rounds.slice(0,1000);save();
-   attach(active);
   }
+  attach(active,true);
  }
  const before=active.signal;
  recordSample(active,price,now);
  detectLiveTouch(active,price,now);
  if(!before&&active.signal)paintTouch(active);
 }
-window.__btcTerminalFirstTouch=()=>active?{base:active.base,verified:active.strikeVerified===true,upTarget:active.upTarget,downTarget:active.downTarget}:null;
+window.__btcTerminalFirstTouch=()=>active?{base:active.strikeVerified===true?active.base:null,verified:active.strikeVerified===true,upTarget:active.strikeVerified===true?active.upTarget:null,downTarget:active.strikeVerified===true?active.downTarget:null}:null;
 window.__btcTerminalOnPrice=onPriceTick;
 setInterval(render,250);render();
 })();

@@ -14,6 +14,8 @@
 .kv{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-top:12px}.kvitem{background:#0b1421;border:1px solid #1a293b;border-radius:10px;padding:10px}.kvitem .metric{font-size:16px}.log{max-height:250px;overflow:auto}.logrow{display:grid;grid-template-columns:60px 1fr auto;gap:9px;padding:9px 0;border-top:1px solid var(--line);font-size:11px}.logrow:first-child{border-top:0}.notice{padding:10px 12px;border:1px solid #4a3b20;background:#241e13;color:#d8c18f;border-radius:10px;font-size:11px;margin-top:12px}.footer{color:#70839b;font-size:10px;text-align:center;margin-top:18px}.hide{display:none!important}a{color:#83b9ff;text-decoration:none}a:hover{text-decoration:underline}
 @media(max-width:760px){.pricebar{grid-template-columns:1fr 1fr}.pricebar .pricepanel{grid-column:1/-1}.grid{grid-template-columns:1fr}.hcard{padding:13px}.hcard .direction{font-size:24px;margin:8px 0 0}.hcard .meter{margin:7px 0 4px}.hcard .rowline{margin-top:7px}.two{grid-template-columns:1fr}.chartbox{height:320px}.wrap{padding:14px 12px 30px}.top{margin-bottom:12px}}
 .ichimoku-chartbox{height:190px;position:relative;margin-top:8px}.ichimoku-chartbox canvas{width:100%;height:100%;display:block}.ichimoku-stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-top:10px}.ichimoku-stat{background:#0b1421;border:1px solid #1a293b;border-radius:9px;padding:9px;min-width:0}.ichimoku-stat .metric{font-size:14px;margin-top:4px}.ichimoku-stat .eyebrow{font-size:9px}.ichimoku-meta{display:flex;gap:12px;flex-wrap:wrap;color:var(--muted);font-size:10px;margin-top:7px}@media(max-width:760px){.ichimoku-stats{grid-template-columns:repeat(2,minmax(0,1fr))}} .ichimoku-live-strip{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:7px 10px;margin:7px 0 9px;border:1px solid #25354a;border-radius:9px;background:rgba(12,23,38,.72);font-size:11px}.live-line{display:inline-flex;align-items:center;gap:6px;color:#aebed0}.live-line i{width:7px;height:7px;border-radius:50%;display:inline-block}.live-line b{font-variant-numeric:tabular-nums;color:#e7eef8}.live-line.blue i{background:#65a9ff}.live-line.gold i{background:#f5bf55}.live-line-spread{margin-left:auto;color:#91a6bd;font-variant-numeric:tabular-nums}.manual-reference{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin:9px 0 11px;padding:10px 11px;background:#0b1421;border:1px solid #1e2c3e;border-radius:10px}.manual-reference label{font-size:11px;color:#9aadc4;font-weight:650}.manual-reference input{width:170px;max-width:52vw;background:#101d2d;border:1px solid #30445e;border-radius:8px;padding:9px 10px;color:#e8f0fa;font:600 14px ui-monospace,monospace;font-variant-numeric:tabular-nums}.manual-reference button{background:#17263a;border:1px solid #2a405c;color:#dbeaff;border-radius:8px;padding:9px 12px;font-weight:700;cursor:pointer}.manual-reference small{font-size:10px;color:#8094ad;flex-basis:100%}
+
+.tf15-panel{margin-top:12px}.tf15-chartbox{height:340px;position:relative;margin-top:8px}.tf15-chartbox canvas{width:100%;height:100%;display:block}.tf15-live{display:flex;gap:12px;flex-wrap:wrap;margin:8px 0;color:var(--muted);font-size:11px}.tf15-live b{color:var(--text);font-variant-numeric:tabular-nums}.tf15-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:9px}.tf15-stat{background:#0b1421;border:1px solid #1a293b;border-radius:9px;padding:9px;min-width:0}.tf15-stat .metric{font-size:14px;margin-top:4px}@media(max-width:760px){.tf15-chartbox{height:300px}.tf15-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 </head>
 <body><div class="wrap">
@@ -44,6 +46,15 @@
  </div><div class="small" id="edge-detail" style="margin-top:10px">This is a directional pressure score, not a win probability. Inputs require fresh order-book and trade data.</div>
 </div>
  </div>
+</section>
+
+<section class="panel section tf15-panel" id="ichimoku-15m-panel">
+ <div class="sectionhead"><h2>15-minute price action · Ichimoku Cloud</h2><span class="pill" id="ichi15-status">CALCULATING</span></div>
+ <div class="small" id="ichi15-summary">15-minute Ichimoku cloud · 9 / 26 / 52 periods · 5-minute Tenkan and Kijun overlay</div>
+ <div class="tf15-live"><span>5M Tenkan <b id="ichi15-tenkan">—</b></span><span>5M Kijun <b id="ichi15-kijun">—</b></span><span>5M spread <b id="ichi15-spread">—</b></span><span id="ichi15-cross">Crossover: waiting</span></div>
+ <div class="tf15-chartbox"><canvas id="chart-15m"></canvas></div>
+ <div class="chartlegend"><span><i class="legenddot" style="background:#20d69a"></i>15M price</span><span><i class="legenddot" style="background:#65a9ff"></i>5M Tenkan</span><span><i class="legenddot" style="background:#f5bf55"></i>5M Kijun</span><span><i class="legenddot" style="background:#20d69a"></i>Bullish cloud</span><span><i class="legenddot" style="background:#ff647c"></i>Bearish cloud</span></div>
+ <div class="tf15-stats"><div class="tf15-stat"><div class="eyebrow">15M cloud</div><div class="metric" id="ichi15-cloud">—</div><div class="small" id="ichi15-cloud-note">Span A / B</div></div><div class="tf15-stat"><div class="eyebrow">Projected cloud</div><div class="metric" id="ichi15-future">—</div><div class="small" id="ichi15-future-note">26 × 15M ahead</div></div><div class="tf15-stat"><div class="eyebrow">Price vs cloud</div><div class="metric" id="ichi15-position">—</div><div class="small">Current 15M structure</div></div><div class="tf15-stat"><div class="eyebrow">5M line direction</div><div class="metric" id="ichi15-line-bias">—</div><div class="small">Tenkan vs Kijun</div></div></div>
 </section>
 <section class="panel section" id="first-touch-engine">
  <div class="sectionhead"><h2>$40 First-Touch Backtest · BTC 5M</h2><span class="pill warn" id="ft-status">STARTING</span></div>
@@ -185,7 +196,7 @@ async function refreshBinanceRest(){
 function scheduleReconnect(){setTimeout(connect,wsRetry);wsRetry=Math.min(wsRetry*1.7,20000)}
 function upsertCandle(c){const i=candles.findIndex(x=>x.t===c.t);if(i>=0)candles[i]=c;else{candles.push(c);candles.sort((a,b)=>a.t-b.t);candles=candles.slice(-1200)}}
 async function initCandles(){
- try{const a=await getJson('https://api.binance.us/api/v3/klines?symbol=BTCUSD&interval=1m&limit=1000');candles=a.map(k=>({t:k[0],o:+k[1],h:+k[2],l:+k[3],c:+k[4],v:+k[5],q:+k[7],takerBuy:+k[9],closed:true}));if(candles.length)return}catch(e){console.warn('Binance.US candle history unavailable; trying Binance.US',e)}
+ try{const a=await getJson('https://api.binance.us/api/v3/klines?symbol=BTCUSD&interval=1m&limit=1000');let history=a;try{const older=await getJson('https://api.binance.us/api/v3/klines?symbol=BTCUSD&interval=1m&startTime='+(Date.now()-1300*60000)+'&endTime='+(a[0]?.[0]-1)+'&limit=300',8000);if(Array.isArray(older))history=[...older,...a]}catch(e){console.warn('Additional Ichimoku history unavailable',e)}candles=history.map(k=>({t:k[0],o:+k[1],h:+k[2],l:+k[3],c:+k[4],v:+k[5],q:+k[7],takerBuy:+k[9],closed:true}));if(candles.length)return}catch(e){console.warn('Binance.US candle history unavailable; trying Binance.US',e)}
  try{
   // Binance.US caps candle responses at 300 rows. Page backward in 1m chunks
   // so the 15m model has enough history even when Binance.US is unavailable.
@@ -401,7 +412,7 @@ function render(){
  $('close-'+h).textContent=fmtTime(nextBoundary(Date.now(),ms));
  if(h==='5m'){const left=Math.max(0,nextBoundary(Date.now(),ms)-Date.now());$('countdown-5m').textContent=String(Math.floor(left/60000)).padStart(2,'0')+':'+String(Math.floor(left%60000/1000)).padStart(2,'0');}
  }
- renderIchimoku(); renderEdge();renderMarkets();renderLog();drawChart();
+ renderIchimoku(); renderEdge();renderMarkets();renderLog();drawChart();draw15mChart();
 }
 function nextBoundary(now,ms){return (Math.floor(now/ms)+1)*ms}
 function boundary(now,ms){return Math.floor(now/ms)*ms}
@@ -634,6 +645,35 @@ function drawRsiChart(){
  }else{ctx.fillStyle='#8da0b8';ctx.fillText('Waiting for live RSI samples…',left+8,top+18);$('rsi-divergence').textContent='DIVERGENCE: SCANNING'}
 }
 let manualReference=(()=>{try{const v=Number(localStorage.getItem('btcManualReferenceLine'));return Number.isFinite(v)&&v>0?v:null}catch{return null}})();
+
+function calcIchimoku15m(now=Date.now()){
+ const bars=aggregate(15).map(b=>({...b})),live=Number.isFinite(binancePrice)&&binancePrice>0?binancePrice:(Number.isFinite(price)?price:bars.at(-1)?.c),bucket=Math.floor(now/900000)*900000,last=bars.at(-1);
+ if(Number.isFinite(live)&&live>0){if(last&&last.t===bucket){last.h=Math.max(last.h,live);last.l=Math.min(last.l,live);last.c=live;}else if(last&&bucket>last.t)bars.push({t:bucket,o:last.c,h:Math.max(last.c,live),l:Math.min(last.c,live),c:live,v:0,takerBuy:0});}
+ const i=bars.length-1;if(bars.length<78)return {ready:false,count:bars.length,needed:78,bars};
+ const tenkan=ichimokuMid(bars,i,9),kijun=ichimokuMid(bars,i,26),spanA=(ichimokuMid(bars,i-26,9)+ichimokuMid(bars,i-26,26))/2,spanB=ichimokuMid(bars,i-26,52),futureA=(tenkan+kijun)/2,futureB=ichimokuMid(bars,i,52),px=live||bars[i].c;
+ if([tenkan,kijun,spanA,spanB,futureA,futureB].some(v=>!Number.isFinite(v)))return {ready:false,count:bars.length,needed:78,bars};
+ return {ready:true,bars,tenkan,kijun,spanA,spanB,top:Math.max(spanA,spanB),bottom:Math.min(spanA,spanB),futureA,futureB,futureTop:Math.max(futureA,futureB),futureBottom:Math.min(futureA,futureB),cloud:spanA>=spanB?'BULLISH':'BEARISH',futureCloud:futureA>=futureB?'BULLISH':'BEARISH',price:px,position:px>Math.max(spanA,spanB)?'ABOVE':px<Math.min(spanA,spanB)?'BELOW':'INSIDE'};
+}
+function draw15mChart(){
+ const c=$('chart-15m');if(!c)return;const ctx=c.getContext('2d'),rect=c.getBoundingClientRect(),dpr=window.devicePixelRatio||1,w=Math.max(10,rect.width),h=Math.max(10,rect.height);
+ if(c.width!==Math.floor(w*dpr)||c.height!==Math.floor(h*dpr)){c.width=Math.floor(w*dpr);c.height=Math.floor(h*dpr)}ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
+ const now=Date.now(),m=calcIchimoku15m(now),five=aggregate(5).map(b=>({...b})),live=Number.isFinite(binancePrice)&&binancePrice>0?binancePrice:price,bucket5=Math.floor(now/300000)*300000,last5=five.at(-1);
+ if(Number.isFinite(live)&&live>0&&last5&&last5.t===bucket5){last5.h=Math.max(last5.h,live);last5.l=Math.min(last5.l,live);last5.c=live;}
+ const left=62,right=w-9,top=14,bottom=h-28;
+ if(!m.ready){ctx.fillStyle='#8da0b8';ctx.font='12px system-ui';ctx.fillText('15-minute cloud warming up · '+m.count+'/'+m.needed+' candles',left,top+18);$('ichi15-status').textContent='WARMING UP';$('ichi15-summary').textContent='Loading additional historical candles for the 15-minute cloud';return;}
+ const bars=m.bars.slice(-64),start=bars[0].t,end=bars.at(-1).t+27*900000,span=right-left,x=t=>left+(t-start)/(end-start)*span,lines=[];
+ for(const b of bars){const idx=five.findIndex(q=>q.t>=b.t),endIdx=idx<0?five.length-1:Math.min(five.length-1,idx+2),slice=five.slice(0,endIdx+1);if(slice.length>=26){const k=slice.length-1,tn=ichimokuMid(slice,k,9),kj=ichimokuMid(slice,k,26);if(Number.isFinite(tn)&&Number.isFinite(kj))lines.push({t:b.t,tenkan:tn,kijun:kj});}}
+ const vals=bars.flatMap(b=>[b.h,b.l]);for(const p of lines)vals.push(p.tenkan,p.kijun);vals.push(m.top,m.bottom,m.futureTop,m.futureBottom);let min=Math.min(...vals),max=Math.max(...vals),pad=Math.max((max-min)*.12,15);min-=pad;max+=pad;const y=v=>bottom-(v-min)/(max-min)*(bottom-top);
+ ctx.font='10px system-ui';ctx.strokeStyle='#1e2c3e';ctx.fillStyle='#8da0b8';for(let q=0;q<5;q++){const v=max-(max-min)*q/4,yy=y(v);ctx.beginPath();ctx.moveTo(left,yy);ctx.lineTo(right,yy);ctx.stroke();ctx.fillText('$'+v.toLocaleString('en-US',{maximumFractionDigits:0}),3,yy+3);}
+ // Historical cloud uses the 26-bar displacement; the current cloud is projected to the right.
+ for(let j=77;j<bars.length;j++){const a=(ichimokuMid(bars,j-26,9)+ichimokuMid(bars,j-26,26))/2,b=ichimokuMid(bars,j-26,52);if(!Number.isFinite(a)||!Number.isFinite(b))continue;const xx=x(bars[j].t),nx=x(bars[j].t+900000),ya=y(a),yb=y(b);ctx.fillStyle=a>=b?'rgba(32,214,154,.18)':'rgba(255,100,124,.18)';ctx.fillRect(xx,Math.min(ya,yb),Math.max(2,nx-xx),Math.max(1,Math.abs(ya-yb)));}
+ const drawLine=(key,color)=>{if(!lines.length)return;ctx.strokeStyle=color;ctx.lineWidth=2.2;ctx.lineJoin='round';ctx.beginPath();lines.forEach((p,i)=>i?ctx.lineTo(x(p.t),y(p[key])):ctx.moveTo(x(p.t),y(p[key])));ctx.stroke();};drawLine('tenkan','#65a9ff');drawLine('kijun','#f5bf55');
+ ctx.strokeStyle='#20d69a';ctx.lineWidth=2;ctx.beginPath();bars.forEach((b,i)=>i?ctx.lineTo(x(b.t+450000),y(b.c)):ctx.moveTo(x(b.t+450000),y(b.c)));ctx.stroke();
+ const fx=x(bars.at(-1).t+26*900000),futureX=x(bars.at(-1).t+27*900000);ctx.fillStyle=m.futureCloud==='BULLISH'?'rgba(32,214,154,.24)':'rgba(255,100,124,.24)';ctx.fillRect(fx,Math.min(y(m.futureTop),y(m.futureBottom)),Math.max(1,futureX-fx),Math.max(1,Math.abs(y(m.futureTop)-y(m.futureBottom))));
+ const p=lines.at(-1),spread=p?p.tenkan-p.kijun:null,money=v=>Number.isFinite(v)?'$'+fmt(v):'—';
+ $('ichi15-status').textContent=m.cloud+' CLOUD';$('ichi15-status').className='pill '+(m.cloud==='BULLISH'?'good':'bad');$('ichi15-summary').textContent='15-minute candles · Ichimoku 9 / 26 / 52 · 5-minute Tenkan / Kijun overlay';$('ichi15-cloud').textContent=money(m.bottom)+' – '+money(m.top);$('ichi15-cloud-note').textContent='Span A '+money(m.spanA)+' · Span B '+money(m.spanB);$('ichi15-future').textContent=money(m.futureBottom)+' – '+money(m.futureTop);$('ichi15-future-note').textContent=m.futureCloud+' · 26 × 15M projection';$('ichi15-position').textContent=m.position;$('ichi15-line-bias').textContent=p?(spread>0?'BULLISH':spread<0?'BEARISH':'FLAT'):'WARMING';$('ichi15-tenkan').textContent=money(p?.tenkan);$('ichi15-kijun').textContent=money(p?.kijun);$('ichi15-spread').textContent=spread===null?'—':(spread>0?'+':'')+money(spread);$('ichi15-cross').textContent=p?(spread>0?'5M Tenkan above Kijun':spread<0?'5M Tenkan below Kijun':'5M lines equal'):'Crossover: warming up';
+}
+
 function drawChart(){
  const c=$('chart');if(!c)return;const ctx=c.getContext('2d'),rect=c.getBoundingClientRect(),dpr=window.devicePixelRatio||1,w=Math.max(10,rect.width),h=Math.max(10,rect.height);
  if(c.width!==Math.floor(w*dpr)||c.height!==Math.floor(h*dpr)){c.width=Math.floor(w*dpr);c.height=Math.floor(h*dpr)}ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
@@ -696,7 +736,7 @@ if(Number.isFinite(manualReference)){
 function refreshAll(){render();lockAndResolve()}
 $('refresh').addEventListener('click',async()=>{await initCandles();await refreshBook();await discoverMarkets();refreshAll()});
 document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));b.classList.add('active');document.querySelectorAll('.hcard').forEach(x=>x.classList.toggle('selected',x.dataset.card===b.dataset.h))}));
-window.addEventListener('resize',()=>{drawChart()});
+window.addEventListener('resize',()=>{drawChart();draw15mChart()});
 (async()=>{
  // Start live feeds and chart timers immediately; slow HTTP lookups must not block RSI sampling.
  connectCoinbase();connectKraken();connect();

@@ -86,21 +86,21 @@ function setStatus(ok,msg){binanceWsUp=!!ok;renderFeedStatus()}
 async function getJson(url,timeout=8000){const c=new AbortController(),t=setTimeout(()=>c.abort(),timeout);try{let r=await fetch(url,{signal:c.signal,cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);return await r.json()}finally{clearTimeout(t)}}
 let wsUrlIndex=0,binanceWsUp=false,lastBinanceMessage=0,lastBinanceRest=0,lastRestPriceAt=0,lastTradeAt=0,binanceRestBusy=false,binancePriceBusy=false;
 const binanceWsUrls=[
- 'wss://stream.binance.us:443/stream?streams=btcusd@trade/btcusd@kline_1m/btcusd@depth5@100ms/btcusd@ticker',
- 'wss://stream.binance.us:9443/stream?streams=btcusd@trade/btcusd@kline_1m/btcusd@depth5@100ms/btcusd@ticker'
+ 'wss://stream.binance.us:9443/ws/btcusd@trade',
+ 'wss://stream.binance.us:443/ws/btcusd@trade'
 ];
 function connect(){
  try{
   const url=binanceWsUrls[wsUrlIndex%binanceWsUrls.length];ws=new WebSocket(url);
-  ws.onopen=()=>{wsRetry=1000;binanceWsUp=true;lastBinanceMessage=Date.now();renderFeedStatus()};
+  ws.onopen=()=>{wsRetry=1000;binanceWsUp=true;lastBinanceMessage=Date.now();console.info('Binance.US BTCUSD trade WebSocket connected',url);renderFeedStatus()};
   ws.onmessage=e=>{lastBinanceMessage=Date.now();try{const msg=JSON.parse(e.data),d=msg.data||msg,s=msg.stream||'';
-   if(s.includes('@trade')){const tradePrice=Number(d.p);if(Number.isFinite(tradePrice)&&tradePrice>0){binancePrice=tradePrice;lastTick=Date.now();lastTradeAt=lastTick;price=tradePrice;window.__btcTerminalSpot={price:tradePrice,tick:lastTick,source:'Binance.US last trade'};const spotEl=$('spot'),tickEl=$('lasttick');if(spotEl)spotEl.textContent=String.fromCharCode(36)+fmt(tradePrice);if(tickEl)tickEl.textContent='Binance.US live · '+fmtTime(lastTick);if(typeof window.__btcTerminalOnPrice==='function')window.__btcTerminalOnPrice(tradePrice,lastTick);if(typeof window.__btcTerminalOnChartPrice==='function')window.__btcTerminalOnChartPrice(tradePrice,lastTick);const q=Number(d.q),p=Number(d.p);if(Number.isFinite(q)&&q>0&&Number.isFinite(p)&&p>0){tradeFlow.push({t:lastTick,notional:p*q*(d.m?-1:1)});while(tradeFlow.length&&tradeFlow[0].t<lastTick-300000)tradeFlow.shift();}}}
+   if(s.includes('@trade')||d.e==='trade'){const tradePrice=Number(d.p);if(Number.isFinite(tradePrice)&&tradePrice>0){binancePrice=tradePrice;lastTick=Date.now();lastTradeAt=lastTick;price=tradePrice;window.__btcTerminalSpot={price:tradePrice,tick:lastTick,source:'Binance.US last trade'};const spotEl=$('spot'),tickEl=$('lasttick');if(spotEl)spotEl.textContent=String.fromCharCode(36)+fmt(tradePrice);if(tickEl)tickEl.textContent='Binance.US live · '+fmtTime(lastTick);if(typeof window.__btcTerminalOnPrice==='function')window.__btcTerminalOnPrice(tradePrice,lastTick);if(typeof window.__btcTerminalOnChartPrice==='function')window.__btcTerminalOnChartPrice(tradePrice,lastTick);const q=Number(d.q),p=Number(d.p);if(Number.isFinite(q)&&q>0&&Number.isFinite(p)&&p>0){tradeFlow.push({t:lastTick,notional:p*q*(d.m?-1:1)});while(tradeFlow.length&&tradeFlow[0].t<lastTick-300000)tradeFlow.shift();}}}
    else if(s.includes('@kline_1m')){const k=d.k;upsertCandle({t:k.t,o:+k.o,h:+k.h,l:+k.l,c:+k.c,v:+k.v,q:+k.q,takerBuy:+k.V,closed:k.x})}
    else if(s.includes('@depth5')){bids=(d.b||[]).map(x=>[+x[0],+x[1]]);asks=(d.a||[]).map(x=>[+x[0],+x[1]]);bookAt=Date.now()}
    else if(s.includes('@ticker')){if(d.P)dayChange=+d.P;if(d.v)volume=+d.v}
   }catch(err){}};
-  ws.onerror=()=>{binanceWsUp=false;setStatus(false,'Binance feed error · switching connection');try{ws.close()}catch(_){}};
-  ws.onclose=()=>{binanceWsUp=false;renderFeedStatus();wsUrlIndex=(wsUrlIndex+1)%binanceWsUrls.length;setStatus(false,'Feed disconnected · reconnecting');scheduleReconnect()};
+  ws.onerror=()=>{binanceWsUp=false;console.warn('Binance.US BTCUSD trade WebSocket error',url);setStatus(false,'Binance.US trade stream error · retrying');try{ws.close()}catch(_){}};
+  ws.onclose=ev=>{binanceWsUp=false;console.warn('Binance.US BTCUSD trade WebSocket closed',ev.code,ev.reason||'');renderFeedStatus();wsUrlIndex=(wsUrlIndex+1)%binanceWsUrls.length;scheduleReconnect()};
  }catch(e){wsUrlIndex=(wsUrlIndex+1)%binanceWsUrls.length;setStatus(false,'Feed unavailable · trying alternate port');scheduleReconnect()}
 }
 function renderFeedStatus(){

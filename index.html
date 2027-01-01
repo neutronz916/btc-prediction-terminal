@@ -281,7 +281,12 @@ function renderIchimoku(){
  put('ichi-future',money(Math.min(m.futureA,m.futureB))+' – '+money(Math.max(m.futureA,m.futureB)));
  put('ichi-future-note',(m.futureA>=m.futureB?'Bullish':'Bearish')+' · projected 26 bars ahead');
  const spread=m.tenkan-m.kijun,spreadPct=m.kijun?spread/m.kijun*100:0,spreadSign=spread>0?'+':spread<0?'−':'';
- put('ichi-spread',spreadSign+'
+ put('ichi-spread',spreadSign+'$'+fmt(Math.abs(spread)));
+ put('ichi-spread-note',(spread>0?'Tenkan above Kijun':spread<0?'Tenkan below Kijun':'Lines together')+' · '+(spreadPct>=0?'+':'')+spreadPct.toFixed(3)+'%');
+ tone('ichi-spread',spread>0?'positive':spread<0?'negative':'neutral');
+ tone('ichi-tenkan',m.cross==='BULLISH'?'positive':m.cross==='BEARISH'?'negative':'neutral');tone('ichi-kijun',m.cross==='BULLISH'?'positive':m.cross==='BEARISH'?'negative':'neutral');
+ tone('ichi-cloud',m.cloud==='BULLISH'?'positive':'negative');tone('ichi-future',m.futureA>=m.futureB?'positive':'negative');
+ put('ichi-price-position','Price '+m.position.toLowerCase()+' cloud');put('ichi-cross','Tenkan / Kijun: '+m.cross.toLowerCase()+' · '+spreadSign+'$'+fmt(Math.abs(spread)));
 }
 function calc(){
  const bars5=aggregate(5),bars15=aggregate(15),cls5=bars5.map(c=>c.c),cls15=bars15.map(c=>c.c);

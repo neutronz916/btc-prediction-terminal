@@ -278,7 +278,7 @@ function renderIchimoku(){
  recordIchimokuSample(m);
  if(!m.ready){put('ichi-status','WARMING UP');put('ichi-summary','Need '+(m.needed-m.count)+' more 1-minute candles · '+m.count+' available');return}
  const money=v=>'$'+fmt(v);put('ichi-status',m.bias);$('ichi-status').className='pill '+(m.bias==='BULLISH'?'good':m.bias==='BEARISH'?'bad':'warn');
- put('ichi-summary','Standard Ichimoku 9 / 26 / 52 · 5-minute candles · 26-bar displacement');
+ put('ichi-summary','MICRO Ichimoku 9 / 26 / 52 · 1-minute candles · live intraminute updates · 26-minute displacement');
  put('ichi-tenkan',money(m.tenkan));put('ichi-kijun',money(m.kijun));
  put('ichi-cloud',money(m.bottom)+' – '+money(m.top));put('ichi-cloud-note','Span A '+money(m.spanA)+' · Span B '+money(m.spanB));
  put('ichi-future',money(Math.min(m.futureA,m.futureB))+' – '+money(Math.max(m.futureA,m.futureB)));

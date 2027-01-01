@@ -655,25 +655,49 @@ function calcIchimoku15m(now=Date.now()){
  return {ready:true,bars,tenkan,kijun,spanA,spanB,top:Math.max(spanA,spanB),bottom:Math.min(spanA,spanB),futureA,futureB,futureTop:Math.max(futureA,futureB),futureBottom:Math.min(futureA,futureB),cloud:spanA>=spanB?'BULLISH':'BEARISH',futureCloud:futureA>=futureB?'BULLISH':'BEARISH',price:px,position:px>Math.max(spanA,spanB)?'ABOVE':px<Math.min(spanA,spanB)?'BELOW':'INSIDE'};
 }
 function draw15mChart(){
- const c=$('chart-15m');if(!c)return;const ctx=c.getContext('2d'),rect=c.getBoundingClientRect(),dpr=window.devicePixelRatio||1,w=Math.max(10,rect.width),h=Math.max(10,rect.height);
- if(c.width!==Math.floor(w*dpr)||c.height!==Math.floor(h*dpr)){c.width=Math.floor(w*dpr);c.height=Math.floor(h*dpr)}ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
- const now=Date.now(),m=calcIchimoku15m(now),five=aggregate(5).map(b=>({...b})),live=Number.isFinite(binancePrice)&&binancePrice>0?binancePrice:price,bucket5=Math.floor(now/300000)*300000,last5=five.at(-1);
+ const c=$('chart-15m');if(!c)return;
+ const ctx=c.getContext('2d'),rect=c.getBoundingClientRect(),dpr=window.devicePixelRatio||1,w=Math.max(10,rect.width),h=Math.max(10,rect.height);
+ if(c.width!==Math.floor(w*dpr)||c.height!==Math.floor(h*dpr)){c.width=Math.floor(w*dpr);c.height=Math.floor(h*dpr)}
+ ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
+ const now=Date.now(),m=calcIchimoku15m(now),five=aggregate(5).map(b=>({...b}));
+ const live=Number.isFinite(binancePrice)&&binancePrice>0?binancePrice:price,bucket5=Math.floor(now/300000)*300000,last5=five.at(-1);
  if(Number.isFinite(live)&&live>0&&last5&&last5.t===bucket5){last5.h=Math.max(last5.h,live);last5.l=Math.min(last5.l,live);last5.c=live;}
  const left=62,right=w-9,top=14,bottom=h-28;
  if(!m.ready){ctx.fillStyle='#8da0b8';ctx.font='12px system-ui';ctx.fillText('15-minute cloud warming up · '+m.count+'/'+m.needed+' candles',left,top+18);$('ichi15-status').textContent='WARMING UP';$('ichi15-summary').textContent='Loading additional historical candles for the 15-minute cloud';return;}
- const bars=m.bars.slice(-64),start=bars[0].t,end=bars.at(-1).t+27*900000,span=right-left,x=t=>left+(t-start)/(end-start)*span,lines=[];
- for(const b of bars){const idx=five.findIndex(q=>q.t>=b.t),endIdx=idx<0?five.length-1:Math.min(five.length-1,idx+2),slice=five.slice(0,endIdx+1);if(slice.length>=26){const k=slice.length-1,tn=ichimokuMid(slice,k,9),kj=ichimokuMid(slice,k,26);if(Number.isFinite(tn)&&Number.isFinite(kj))lines.push({t:b.t,tenkan:tn,kijun:kj});}}
- const vals=bars.flatMap(b=>[b.h,b.l]);for(const p of lines)vals.push(p.tenkan,p.kijun);vals.push(m.top,m.bottom,m.futureTop,m.futureBottom);let min=Math.min(...vals),max=Math.max(...vals),pad=Math.max((max-min)*.12,15);min-=pad;max+=pad;const y=v=>bottom-(v-min)/(max-min)*(bottom-top);
- ctx.font='10px system-ui';ctx.strokeStyle='#1e2c3e';ctx.fillStyle='#8da0b8';for(let q=0;q<5;q++){const v=max-(max-min)*q/4,yy=y(v);ctx.beginPath();ctx.moveTo(left,yy);ctx.lineTo(right,yy);ctx.stroke();ctx.fillText('$'+v.toLocaleString('en-US',{maximumFractionDigits:0}),3,yy+3);}
- // Historical cloud uses the 26-bar displacement; the current cloud is projected to the right.
- for(let j=77;j<bars.length;j++){const a=(ichimokuMid(bars,j-26,9)+ichimokuMid(bars,j-26,26))/2,b=ichimokuMid(bars,j-26,52);if(!Number.isFinite(a)||!Number.isFinite(b))continue;const xx=x(bars[j].t),nx=x(bars[j].t+900000),ya=y(a),yb=y(b);ctx.fillStyle=a>=b?'rgba(32,214,154,.18)':'rgba(255,100,124,.18)';ctx.fillRect(xx,Math.min(ya,yb),Math.max(2,nx-xx),Math.max(1,Math.abs(ya-yb)));}
- const drawLine=(key,color)=>{if(!lines.length)return;ctx.strokeStyle=color;ctx.lineWidth=2.2;ctx.lineJoin='round';ctx.beginPath();lines.forEach((p,i)=>i?ctx.lineTo(x(p.t),y(p[key])):ctx.moveTo(x(p.t),y(p[key])));ctx.stroke();};drawLine('tenkan','#65a9ff');drawLine('kijun','#f5bf55');
- ctx.strokeStyle='#20d69a';ctx.lineWidth=2;ctx.beginPath();bars.forEach((b,i)=>i?ctx.lineTo(x(b.t+450000),y(b.c)):ctx.moveTo(x(b.t+450000),y(b.c)));ctx.stroke();
- const fx=x(bars.at(-1).t+26*900000),futureX=x(bars.at(-1).t+27*900000);ctx.fillStyle=m.futureCloud==='BULLISH'?'rgba(32,214,154,.24)':'rgba(255,100,124,.24)';ctx.fillRect(fx,Math.min(y(m.futureTop),y(m.futureBottom)),Math.max(1,futureX-fx),Math.max(1,Math.abs(y(m.futureTop)-y(m.futureBottom))));
+ const all=m.bars,offset=Math.max(0,all.length-64),bars=all.slice(offset),start=bars[0].t,end=bars.at(-1).t+27*900000,span=right-left,x=t=>left+(t-start)/(end-start)*span;
+ const lines=[];for(let i=25;i<five.length;i++){const q=five[i],tn=ichimokuMid(five,i,9),kj=ichimokuMid(five,i,26);if(Number.isFinite(tn)&&Number.isFinite(kj)&&q.t>=start-15*60000&&q.t<=bars.at(-1).t+15*60000)lines.push({t:q.t+150000,tenkan:tn,kijun:kj});}
+ const vals=bars.flatMap(b=>[b.h,b.l]);for(const p of lines)vals.push(p.tenkan,p.kijun);
+ for(let j=Math.max(77,offset+26);j<all.length;j++){const a=(ichimokuMid(all,j-26,9)+ichimokuMid(all,j-26,26))/2,b=ichimokuMid(all,j-26,52);if(Number.isFinite(a)&&Number.isFinite(b)){vals.push(a,b);}}
+ vals.push(m.futureTop,m.futureBottom);let min=Math.min(...vals),max=Math.max(...vals),pad=Math.max((max-min)*.12,15);min-=pad;max+=pad;const y=v=>bottom-(v-min)/(max-min)*(bottom-top);
+ ctx.font='10px system-ui';ctx.strokeStyle='#1e2c3e';ctx.fillStyle='#8da0b8';
+ for(let q=0;q<5;q++){const v=max-(max-min)*q/4,yy=y(v);ctx.beginPath();ctx.moveTo(left,yy);ctx.lineTo(right,yy);ctx.stroke();ctx.fillText('$'+v.toLocaleString('en-US',{maximumFractionDigits:0}),3,yy+3);}
+ // Draw the historical 15m cloud at its correct 26-candle displacement.
+ for(let j=Math.max(77,offset);j<all.length;j++){
+  const a=(ichimokuMid(all,j-26,9)+ichimokuMid(all,j-26,26))/2,b=ichimokuMid(all,j-26,52);
+  if(!Number.isFinite(a)||!Number.isFinite(b))continue;
+  const xx=x(all[j].t),nx=x(all[j].t+900000);if(nx<left||xx>right)continue;
+  ctx.fillStyle=a>=b?'rgba(32,214,154,.18)':'rgba(255,100,124,.18)';
+  ctx.fillRect(Math.max(left,xx),Math.min(y(a),y(b)),Math.max(1,Math.min(right,nx)-Math.max(left,xx)),Math.max(1,Math.abs(y(a)-y(b))));
+ }
+ const candleW=Math.max(2,Math.min(8,(right-left)/bars.length*.55));
+ for(const b of bars){
+  const xx=x(b.t+450000),up=b.c>=b.o,color=up?'#20d69a':'#ff647c';
+  ctx.strokeStyle=color;ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(xx,y(b.h));ctx.lineTo(xx,y(b.l));ctx.stroke();
+  ctx.fillStyle=color;const yo=y(b.o),yc=y(b.c);ctx.fillRect(xx-candleW/2,Math.min(yo,yc),candleW,Math.max(1.5,Math.abs(yc-yo)));
+ }
+ const drawLine=(key,color)=>{if(lines.length<2)return;ctx.strokeStyle=color;ctx.lineWidth=2.2;ctx.lineJoin='round';ctx.beginPath();lines.forEach((p,i)=>i?ctx.lineTo(x(p.t),y(p[key])):ctx.moveTo(x(p.t),y(p[key])));ctx.stroke();};
+ drawLine('tenkan','#65a9ff');drawLine('kijun','#f5bf55');
+ const fx=x(bars.at(-1).t+26*900000),futureX=x(bars.at(-1).t+27*900000);
+ ctx.fillStyle=m.futureCloud==='BULLISH'?'rgba(32,214,154,.24)':'rgba(255,100,124,.24)';
+ ctx.fillRect(fx,Math.min(y(m.futureTop),y(m.futureBottom)),Math.max(1,futureX-fx),Math.max(1,Math.abs(y(m.futureTop)-y(m.futureBottom))));
  const p=lines.at(-1),spread=p?p.tenkan-p.kijun:null,money=v=>Number.isFinite(v)?'$'+fmt(v):'—';
- $('ichi15-status').textContent=m.cloud+' CLOUD';$('ichi15-status').className='pill '+(m.cloud==='BULLISH'?'good':'bad');$('ichi15-summary').textContent='15-minute candles · Ichimoku 9 / 26 / 52 · 5-minute Tenkan / Kijun overlay';$('ichi15-cloud').textContent=money(m.bottom)+' – '+money(m.top);$('ichi15-cloud-note').textContent='Span A '+money(m.spanA)+' · Span B '+money(m.spanB);$('ichi15-future').textContent=money(m.futureBottom)+' – '+money(m.futureTop);$('ichi15-future-note').textContent=m.futureCloud+' · 26 × 15M projection';$('ichi15-position').textContent=m.position;$('ichi15-line-bias').textContent=p?(spread>0?'BULLISH':spread<0?'BEARISH':'FLAT'):'WARMING';$('ichi15-tenkan').textContent=money(p?.tenkan);$('ichi15-kijun').textContent=money(p?.kijun);$('ichi15-spread').textContent=spread===null?'—':(spread>0?'+':'')+money(spread);$('ichi15-cross').textContent=p?(spread>0?'5M Tenkan above Kijun':spread<0?'5M Tenkan below Kijun':'5M lines equal'):'Crossover: warming up';
+ $('ichi15-status').textContent=m.cloud+' CLOUD';$('ichi15-summary').textContent='15M '+money(m.price)+' · '+m.position+' CLOUD · projected '+m.futureCloud;
+ $('ichi15-tenkan').textContent=money(p?.tenkan);$('ichi15-kijun').textContent=money(p?.kijun);
+ $('ichi15-spread').textContent=Number.isFinite(spread)?(spread>=0?'+':'−')+'$'+fmt(Math.abs(spread)):'—';
+ $('ichi15-cross').textContent=Number.isFinite(spread)?(spread>0?'5M Tenkan above Kijun':spread<0?'5M Tenkan below Kijun':'5M Tenkan equals Kijun'):'Waiting for 5M overlay';
+ $('ichi15-cloud').textContent=money(m.bottom)+' – '+money(m.top);
+ $('ichi15-projected').textContent=money(m.futureBottom)+' – '+money(m.futureTop);
 }
-
 function drawChart(){
  const c=$('chart');if(!c)return;const ctx=c.getContext('2d'),rect=c.getBoundingClientRect(),dpr=window.devicePixelRatio||1,w=Math.max(10,rect.width),h=Math.max(10,rect.height);
  if(c.width!==Math.floor(w*dpr)||c.height!==Math.floor(h*dpr)){c.width=Math.floor(w*dpr);c.height=Math.floor(h*dpr)}ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);

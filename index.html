@@ -611,7 +611,7 @@ document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{doc
 window.addEventListener('resize',()=>{drawChart()});
 (async()=>{
  // Start live feeds and chart timers immediately; slow HTTP lookups must not block RSI sampling.
- connect();refreshBinanceRest();
+ connect();
  setInterval(refreshAll,1000);
  setInterval(sampleLiveRsi,RSI_SAMPLE_MS);
  setInterval(refreshBook,5000);setInterval(refreshPolymarketStrike,5000);

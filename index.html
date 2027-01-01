@@ -86,8 +86,8 @@ function setStatus(ok,msg){binanceWsUp=!!ok;renderFeedStatus()}
 async function getJson(url,timeout=8000){const c=new AbortController(),t=setTimeout(()=>c.abort(),timeout);try{let r=await fetch(url,{signal:c.signal,cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);return await r.json()}finally{clearTimeout(t)}}
 let wsUrlIndex=0,binanceWsUp=false,lastBinanceMessage=0,lastBinanceRest=0,lastTradeAt=0,binanceRestBusy=false;
 const binanceWsUrls=[
- 'wss://stream.binance.us:9443/stream?streams=btcusd@trade/btcusd@kline_1m/btcusd@depth5@100ms/btcusd@ticker',
- 'wss://stream.binance.us:443/stream?streams=btcusd@trade/btcusd@kline_1m/btcusd@depth5@100ms/btcusd@ticker'
+ 'wss://stream.binance.us:443/stream?streams=btcusd@trade/btcusd@kline_1m/btcusd@depth5@100ms/btcusd@ticker',
+ 'wss://stream.binance.us:9443/stream?streams=btcusd@trade/btcusd@kline_1m/btcusd@depth5@100ms/btcusd@ticker'
 ];
 function connect(){
  try{

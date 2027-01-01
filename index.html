@@ -602,7 +602,7 @@ function drawChart(){
   let smooth=ticks[0].p,k=2/21;ctx.strokeStyle='#65a9ff';ctx.lineWidth=1.5;ctx.beginPath();ticks.forEach((p,i)=>{smooth=i?smooth+(p.p-smooth)*k:p.p;i?ctx.lineTo(x(p.t),y(smooth)):ctx.moveTo(x(p.t),y(smooth))});ctx.stroke();
   const last=ticks[ticks.length-1];ctx.fillStyle='#20d69a';ctx.beginPath();ctx.arc(x(last.t),y(last.p),2.5,0,Math.PI*2);ctx.fill();
  }
- if(Number.isFinite(price)&&price>0){ctx.fillStyle='#dce9f8';ctx.font='bold 10px system-ui';ctx.textAlign='right';const plottedLast=ticks.length?ticks[ticks.length-1].p:price;ctx.fillText('ctx.textAlign='left'}
+ if(Number.isFinite(price)&&price>0){ctx.fillStyle='#dce9f8';ctx.font='bold 10px system-ui';ctx.textAlign='right';const plottedLast=ticks.length?ticks[ticks.length-1].p:price;ctx.fillText('$'+fmt(plottedLast),right-2,top+10);ctx.textAlign='left'}
  ctx.fillStyle='#8da0b8';ctx.font='10px system-ui';ctx.fillText('ROUND START',left,bottom+17);ctx.textAlign='right';ctx.fillText('ROUND END',right,bottom+17);ctx.textAlign='left';
  const info=$('price-chart-reference');if(info)info.textContent='Binance.US last-trade ticks · 5-minute round · resets at '+fmtTime(start)+(Number.isFinite(strike)?' · Strike '+money(strike):' · Waiting for Polymarket strike');
 }

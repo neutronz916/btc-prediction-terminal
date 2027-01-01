@@ -94,10 +94,10 @@ function connect(){
   const url=binanceWsUrls[wsUrlIndex%binanceWsUrls.length];ws=new WebSocket(url);
   ws.onopen=()=>{wsRetry=1000;binanceWsUp=true;lastBinanceMessage=Date.now();renderFeedStatus()};
   ws.onmessage=e=>{lastBinanceMessage=Date.now();renderFeedStatus();try{const msg=JSON.parse(e.data),d=msg.data||msg,s=msg.stream||'';
-   if(s.includes('@trade')){binancePrice=+d.p;lastTick=Date.now();price=binancePrice;window.__btcTerminalSpot={price:binancePrice,tick:lastTick,source:'Binance.US'};if(typeof window.__btcTerminalOnPrice==='function')window.__btcTerminalOnPrice(binancePrice,lastTick);if(typeof window.__btcTerminalOnChartPrice==='function')window.__btcTerminalOnChartPrice(binancePrice,lastTick);const q=Number(d.q),p=Number(d.p);if(Number.isFinite(q)&&q>0&&Number.isFinite(p)&&p>0){tradeFlow.push({t:lastTick,notional:p*q*(d.m?-1:1)});while(tradeFlow.length&&tradeFlow[0].t<lastTick-300000)tradeFlow.shift();}}
+   if(s.includes('@trade')){const tradePrice=Number(d.p);if(Number.isFinite(tradePrice)&&tradePrice>0){binancePrice=tradePrice;lastTick=Date.now();price=tradePrice;window.__btcTerminalSpot={price:tradePrice,tick:lastTick,source:'Binance.US last trade'};if(typeof window.__btcTerminalOnPrice==='function')window.__btcTerminalOnPrice(tradePrice,lastTick);if(typeof window.__btcTerminalOnChartPrice==='function')window.__btcTerminalOnChartPrice(tradePrice,lastTick);}const q=Number(d.q),p=Number(d.p);if(Number.isFinite(q)&&q>0&&Number.isFinite(p)&&p>0){tradeFlow.push({t:lastTick,notional:p*q*(d.m?-1:1)});while(tradeFlow.length&&tradeFlow[0].t<lastTick-300000)tradeFlow.shift();}}
    else if(s.includes('@kline_1m')){const k=d.k;upsertCandle({t:k.t,o:+k.o,h:+k.h,l:+k.l,c:+k.c,v:+k.v,q:+k.q,takerBuy:+k.V,closed:k.x})}
    else if(s.includes('@depth5')){bids=(d.b||[]).map(x=>[+x[0],+x[1]]);asks=(d.a||[]).map(x=>[+x[0],+x[1]]);bookAt=Date.now()}
-   else if(s.includes('@ticker')){if(d.c){binancePrice=+d.c;lastTick=Date.now();price=binancePrice;window.__btcTerminalSpot={price:binancePrice,tick:lastTick,source:'Binance.US'};if(typeof window.__btcTerminalOnPrice==='function')window.__btcTerminalOnPrice(binancePrice,lastTick);if(typeof window.__btcTerminalOnChartPrice==='function')window.__btcTerminalOnChartPrice(binancePrice,lastTick)}if(d.P)dayChange=+d.P;if(d.v)volume=+d.v}
+   else if(s.includes('@ticker')){if(d.P)dayChange=+d.P;if(d.v)volume=+d.v}
   }catch(err){}};
   ws.onerror=()=>{binanceWsUp=false;setStatus(false,'Binance feed error · switching connection');try{ws.close()}catch(_){}};
   ws.onclose=()=>{binanceWsUp=false;renderFeedStatus();wsUrlIndex=(wsUrlIndex+1)%binanceWsUrls.length;setStatus(false,'Feed disconnected · reconnecting');scheduleReconnect()};
@@ -116,20 +116,21 @@ async function refreshBinanceRest(){
  try{
   const [ks,t]=await Promise.all([
    getJson('https://api.binance.us/api/v3/klines?symbol=BTCUSDT&interval=1m&limit=3',6000),
-   getJson('https://api.binance.us/api/v3/ticker/24hr?symbol=BTCUSDT',6000)
+   getJson('https://api.binance.us/api/v3/ticker/price?symbol=BTCUSDT',6000)
   ]);
   if(Array.isArray(ks))for(const k of ks)upsertCandle({t:+k[0],o:+k[1],h:+k[2],l:+k[3],c:+k[4],v:+k[5],q:+k[7],takerBuy:+k[9],closed:Date.now()>+k[0]+60000});
   lastBinanceRest=Date.now();
   const wsFresh=binanceWsUp&&Date.now()-lastBinanceMessage<5000;
   if(t){
-   if(Number.isFinite(+t.lastPrice)&&!wsFresh){
-    binancePrice=+t.lastPrice;price=binancePrice;lastTick=Date.now();
-    window.__btcTerminalSpot={price:binancePrice,tick:lastTick,source:'Binance.US REST'};
-    if(typeof window.__btcTerminalOnPrice==='function')window.__btcTerminalOnPrice(binancePrice,lastTick);
-    if(typeof window.__btcTerminalOnChartPrice==='function')window.__btcTerminalOnChartPrice(binancePrice,lastTick);
+   if(Number.isFinite(+t.price)&&!wsFresh){
+    const restPrice=+t.price;binancePrice=restPrice;price=restPrice;lastTick=Date.now();
+    window.__btcTerminalSpot={price:restPrice,tick:lastTick,source:'Binance.US REST last price'};
+    if(typeof window.__btcTerminalOnPrice==='function')window.__btcTerminalOnPrice(restPrice,lastTick);
+    if(typeof window.__btcTerminalOnChartPrice==='function')window.__btcTerminalOnChartPrice(restPrice,lastTick);
    }
-   if(Number.isFinite(+t.priceChangePercent))dayChange=+t.priceChangePercent;
-   if(Number.isFinite(+t.volume))volume=+t.volume;
+   const stats=await getJson('https://api.binance.us/api/v3/ticker/24hr?symbol=BTCUSDT',6000);
+   if(Number.isFinite(+stats.priceChangePercent))dayChange=+stats.priceChangePercent;
+   if(Number.isFinite(+stats.volume))volume=+stats.volume;
   }
  }catch(e){console.warn('Binance.US REST price/candle backup failed',e)}
  finally{binanceRestBusy=false;renderFeedStatus();if(Number.isFinite(binancePrice))render()}
@@ -601,7 +602,32 @@ function drawChart(){
   let smooth=ticks[0].p,k=2/21;ctx.strokeStyle='#65a9ff';ctx.lineWidth=1.5;ctx.beginPath();ticks.forEach((p,i)=>{smooth=i?smooth+(p.p-smooth)*k:p.p;i?ctx.lineTo(x(p.t),y(smooth)):ctx.moveTo(x(p.t),y(smooth))});ctx.stroke();
   const last=ticks[ticks.length-1];ctx.fillStyle='#20d69a';ctx.beginPath();ctx.arc(x(last.t),y(last.p),2.5,0,Math.PI*2);ctx.fill();
  }
- if(Number.isFinite(price)&&price>0){ctx.fillStyle='#dce9f8';ctx.font='bold 10px system-ui';ctx.textAlign='right';ctx.fillText('$'+fmt(price),right-2,top+10);ctx.textAlign='left'}
+ if(Number.isFinite(price)&&price>0){ctx.fillStyle='#dce9f8';ctx.font='bold 10px system-ui';ctx.textAlign='right';const plottedLast=ticks.length?ticks[ticks.length-1].p:price;ctx.fillText('ctx.textAlign='left'}
+ ctx.fillStyle='#8da0b8';ctx.font='10px system-ui';ctx.fillText('ROUND START',left,bottom+17);ctx.textAlign='right';ctx.fillText('ROUND END',right,bottom+17);ctx.textAlign='left';
+ const info=$('price-chart-reference');if(info)info.textContent='Binance.US last-trade ticks · 5-minute round · resets at '+fmtTime(start)+(Number.isFinite(strike)?' · Strike '+money(strike):' · Waiting for Polymarket strike');
+}
+function refreshAll(){render();lockAndResolve()}
+$('refresh').addEventListener('click',async()=>{await initCandles();await refreshBook();await discoverMarkets();refreshAll()});
+document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));b.classList.add('active');document.querySelectorAll('.hcard').forEach(x=>x.classList.toggle('selected',x.dataset.card===b.dataset.h))}));
+window.addEventListener('resize',()=>{drawChart()});
+(async()=>{
+ // Start live feeds and chart timers immediately; slow HTTP lookups must not block RSI sampling.
+ connect();
+ setInterval(refreshAll,1000);
+ setInterval(sampleLiveRsi,RSI_SAMPLE_MS);
+ setInterval(refreshBook,5000);setInterval(refreshPolymarketStrike,5000);
+ refreshBinanceRest();setInterval(refreshBinanceRest,5000);setInterval(renderFeedStatus,1000);
+ setInterval(discoverMarkets,30000);setInterval(refreshMarketPrices,10000);
+ initCandles().then(()=>{refreshAll();drawChart()}).catch(e=>console.error('Candle history init failed',e));
+ refreshBook();refreshPolymarketStrike();discoverMarkets();
+})();
+})();
+</script><script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+}
+</script>
+<script src="./first-touch.js?v=8"></script></body></html>+fmt(plottedLast),right-2,top+10);ctx.textAlign='left'}
  ctx.fillStyle='#8da0b8';ctx.font='10px system-ui';ctx.fillText('ROUND START',left,bottom+17);ctx.textAlign='right';ctx.fillText('ROUND END',right,bottom+17);ctx.textAlign='left';
  const info=$('price-chart-reference');if(info)info.textContent='Binance.US live ticks · 5-minute round · resets at '+fmtTime(start)+(Number.isFinite(strike)?' · Strike '+money(strike):' · Waiting for Polymarket strike');
 }

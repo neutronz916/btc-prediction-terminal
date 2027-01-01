@@ -31,7 +31,7 @@
 </section>
 
 <section class="two section">
- <div class="panel"><div class="sectionhead"><h2>BTC price action · Micro Ichimoku</h2><span class="pill" id="ichi-status">CALCULATING</span></div><div class="small" id="ichi-summary">Micro Ichimoku 3 / 7 / 14 · 1-minute candles · 7-bar displacement</div><div class="small" id="price-chart-reference">Coinbase BTC-USD · Polymarket strike ±$40</div><div class="chartbox"><canvas id="chart"></canvas></div><div class="chartlegend"><span><i class="legenddot" style="background:#20d69a"></i>Price</span><span><i class="legenddot" style="background:#65a9ff"></i>EMA 20</span><span><i class="legenddot" style="background:#f5bf55"></i>Strike</span><span><i class="legenddot" style="background:#20d69a"></i>Strike +$40</span><span><i class="legenddot" style="background:#ff647c"></i>Strike -$40</span></div><div class="ichimoku-stats"><div class="ichimoku-stat"><div class="eyebrow">Tenkan-sen · 3</div><div class="metric" id="ichi-tenkan">—</div><div class="small">Conversion line</div></div><div class="ichimoku-stat"><div class="eyebrow">Kijun-sen · 7</div><div class="metric" id="ichi-kijun">—</div><div class="small">Base line</div></div><div class="ichimoku-stat"><div class="eyebrow">Tenkan − Kijun spread</div><div class="metric" id="ichi-spread">—</div><div class="small" id="ichi-spread-note">Waiting for momentum</div></div><div class="ichimoku-stat"><div class="eyebrow">Current cloud</div><div class="metric" id="ichi-cloud">—</div><div class="small" id="ichi-cloud-note">Senkou A / B</div></div><div class="ichimoku-stat"><div class="eyebrow">Projected cloud · 7m</div><div class="metric" id="ichi-future">—</div><div class="small" id="ichi-future-note">7 minutes ahead</div></div></div><div class="ichimoku-meta"><span id="ichi-price-position">Price position: waiting</span><span id="ichi-cross">Tenkan / Kijun: waiting</span><span>Green = bullish · Red = bearish</span></div></div><div class="prediction-stack"><article class="panel hcard selected" data-card="5m"><div class="hhead"><span class="eyebrow">5-minute outlook</span><span class="tag">5M</span></div><div class="direction neutral" id="dir-5m">WAITING</div><div class="strength" id="score-5m">Collecting market data…</div><div class="meter" id="meter-5m"><i style="width:0%"></i></div><div class="rowline"><span>Polymarket official strike</span><b id="target-5m">—</b></div><div class="rowline"><span>Time remaining</span><b id="countdown-5m">05:00</b></div><div class="rowline"><span>Window closes</span><b id="close-5m">—</b></div><div class="rowline"><span>Polymarket</span><b id="pmmini-5m">Searching…</b></div></article>
+ <div class="panel"><div class="sectionhead"><h2>BTC price action · Micro Ichimoku</h2><span class="pill" id="ichi-status">CALCULATING</span></div><div class="small" id="ichi-summary">Micro Ichimoku 3 / 7 / 14 · 1-minute candles · 7-bar displacement</div><div class="small" id="price-chart-reference">Binance.US BTC-USD · Polymarket strike ±$40</div><div class="chartbox"><canvas id="chart"></canvas></div><div class="chartlegend"><span><i class="legenddot" style="background:#20d69a"></i>Price</span><span><i class="legenddot" style="background:#65a9ff"></i>EMA 20</span><span><i class="legenddot" style="background:#f5bf55"></i>Strike</span><span><i class="legenddot" style="background:#20d69a"></i>Strike +$40</span><span><i class="legenddot" style="background:#ff647c"></i>Strike -$40</span></div><div class="ichimoku-stats"><div class="ichimoku-stat"><div class="eyebrow">Tenkan-sen · 3</div><div class="metric" id="ichi-tenkan">—</div><div class="small">Conversion line</div></div><div class="ichimoku-stat"><div class="eyebrow">Kijun-sen · 7</div><div class="metric" id="ichi-kijun">—</div><div class="small">Base line</div></div><div class="ichimoku-stat"><div class="eyebrow">Tenkan − Kijun spread</div><div class="metric" id="ichi-spread">—</div><div class="small" id="ichi-spread-note">Waiting for momentum</div></div><div class="ichimoku-stat"><div class="eyebrow">Current cloud</div><div class="metric" id="ichi-cloud">—</div><div class="small" id="ichi-cloud-note">Senkou A / B</div></div><div class="ichimoku-stat"><div class="eyebrow">Projected cloud · 7m</div><div class="metric" id="ichi-future">—</div><div class="small" id="ichi-future-note">7 minutes ahead</div></div></div><div class="ichimoku-meta"><span id="ichi-price-position">Price position: waiting</span><span id="ichi-cross">Tenkan / Kijun: waiting</span><span>Green = bullish · Red = bearish</span></div></div><div class="prediction-stack"><article class="panel hcard selected" data-card="5m"><div class="hhead"><span class="eyebrow">5-minute outlook</span><span class="tag">5M</span></div><div class="direction neutral" id="dir-5m">WAITING</div><div class="strength" id="score-5m">Collecting market data…</div><div class="meter" id="meter-5m"><i style="width:0%"></i></div><div class="rowline"><span>Polymarket official strike</span><b id="target-5m">—</b></div><div class="rowline"><span>Time remaining</span><b id="countdown-5m">05:00</b></div><div class="rowline"><span>Window closes</span><b id="close-5m">—</b></div><div class="rowline"><span>Polymarket</span><b id="pmmini-5m">Searching…</b></div></article>
 <div class="panel section" id="prediction-edge">
  <div class="sectionhead"><h2>Prediction edge · live order flow</h2><span class="pill warn" id="edge-quality">WARMING UP</span></div>
  <div class="kv">
@@ -45,7 +45,7 @@
 </section>
 <section class="panel section" id="first-touch-engine">
  <div class="sectionhead"><h2>$40 First-Touch Backtest · BTC 5M</h2><span class="pill warn" id="ft-status">STARTING</span></div>
- <div class="small" style="margin-bottom:12px">Polymarket official strike ± $40, monitored against live Coinbase BTC-USD. The contract itself settles using Polymarket’s stated oracle; Coinbase touch signals are a comparison proxy, not the settlement feed.</div>
+ <div class="small" style="margin-bottom:12px">Polymarket official strike ± $40, monitored against live Binance.US BTC-USD. The contract itself settles using Polymarket’s stated oracle; Binance.US touch signals are a comparison proxy, not the settlement feed.</div>
  <div class="kv">
   <div class="kvitem"><div class="eyebrow">LIVE COINBASE BTC-USD</div><div class="metric" id="ft-live-price">—</div><div class="small" id="ft-live-price-time">Waiting for live feed</div></div>
   <div class="kvitem"><div class="eyebrow">Polymarket official strike</div><div class="metric" id="ft-base">—</div><div class="small" id="ft-round">Waiting for round</div></div>
@@ -58,11 +58,11 @@
  </div>
  <div class="sectionhead" style="margin-top:14px"><h2>Recent first-touch rounds</h2><span class="small" id="ft-count">0 captured</span></div>
  <div class="log" id="ft-history"><div class="small">No rounds captured yet.</div></div>
- <div class="notice">This first version records while this page is running and stores history in this browser. GitHub Pages cannot run a collector after the page is closed or suspended. A cloud collector is needed for true 24/7 background capture. Polymarket’s BTC 5-minute resolution uses its stated Chainlink reference, so Coinbase first-touch results are a proxy and may differ from the official outcome.</div>
+ <div class="notice">This first version records while this page is running and stores history in this browser. GitHub Pages cannot run a collector after the page is closed or suspended. A cloud collector is needed for true 24/7 background capture. Polymarket’s BTC 5-minute resolution uses its stated Chainlink reference, so Binance.US first-touch results are a proxy and may differ from the official outcome.</div>
 </section>
 <section class="two section">
- <div class="panel"><div class="sectionhead"><h2>Polymarket comparison</h2><span class="small" id="pmupdated">Not yet checked</span></div><div id="pmcontent"><div class="small">Searching for active BTC up/down markets that explicitly match each horizon…</div></div><div class="small" style="margin-top:10px">Market prices are approximate implied odds. Settlement source is read from each contract's rules; Coinbase spot is a comparison, not assumed to be the settlement feed. No unrelated markets are substituted.</div></div>
- <div class="panel"><div class="sectionhead"><h2>Locked predictions</h2><span class="pill" id="logcount">0 tracked</span></div><div class="small" style="margin-bottom:8px">One prediction is recorded per interval boundary using Coinbase BTC-USD as a spot proxy; this is not the contract settlement feed. Resolved outcomes are saved on this device.</div><div class="log" id="log"><div class="small">No locked predictions yet.</div></div></div>
+ <div class="panel"><div class="sectionhead"><h2>Polymarket comparison</h2><span class="small" id="pmupdated">Not yet checked</span></div><div id="pmcontent"><div class="small">Searching for active BTC up/down markets that explicitly match each horizon…</div></div><div class="small" style="margin-top:10px">Market prices are approximate implied odds. Settlement source is read from each contract's rules; Binance.US spot is a comparison, not assumed to be the settlement feed. No unrelated markets are substituted.</div></div>
+ <div class="panel"><div class="sectionhead"><h2>Locked predictions</h2><span class="pill" id="logcount">0 tracked</span></div><div class="small" style="margin-bottom:8px">One prediction is recorded per interval boundary using Binance.US BTC-USD as a spot proxy; this is not the contract settlement feed. Resolved outcomes are saved on this device.</div><div class="log" id="log"><div class="small">No locked predictions yet.</div></div></div>
 </section>
 <div class="notice">Experimental market analysis only — not financial advice. Predictions can be wrong, Polymarket markets may not exist for every horizon, and displayed scores are heuristic until independently calibrated on a sufficiently large resolved sample. No trade execution or betting is provided.</div>
 <div class="footer">Public read-only data · No exchange login or wallet connection · Local prediction history stored in this browser<br>Keep this page open for live tracking; browser background suspension may pause updates.</div>
@@ -73,7 +73,7 @@
 const $=id=>document.getElementById(id), fmt=n=>Number.isFinite(n)?n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}):'—';
 const fmtPct=n=>Number.isFinite(n)?(n>=0?'+':'')+n.toFixed(2)+'%':'—';
 const horizons={'5m':300000,'15m':900000,'1h':3600000};
-let price=null,coinbasePrice=null,binancePrice=null,dayChange=null,volume=null,lastTick=0,coinbaseTick=0,candles=[], bids=[], asks=[], bookAt=0, ws=null, coinbaseWs=null, wsRetry=1000, marketMatches={}, model={}, lastUi=0, lastPm=0, predictions=loadLog(),polymarketStrike=null,polymarketStrikeWindow=0,polymarketActiveWindow=0,strikeFetchBusy=false,polymarketCandidate=null,polymarketCandidateWindow=0,polymarketCandidateAt=0,polymarketCandidateCount=0;
+let price=null,binancePrice=null,dayChange=null,volume=null,lastTick=0,candles=[], bids=[], asks=[], bookAt=0, ws=null, wsRetry=1000, marketMatches={}, model={}, lastUi=0, lastPm=0, predictions=loadLog(),polymarketStrike=null,polymarketStrikeWindow=0,polymarketActiveWindow=0,strikeFetchBusy=false,polymarketCandidate=null,polymarketCandidateWindow=0,polymarketCandidateAt=0,polymarketCandidateCount=0;
 const tradeFlow=[];
 const rsiHistory=[];const rsiPriceSamples=[]; const divergenceMarkers=[]; const RSI_WINDOW=15*60*1000, RSI_SAMPLE_MS=500;
 function loadLog(){try{return JSON.parse(localStorage.getItem('btcpt-log')||'[]')}catch{return[]}}
@@ -84,7 +84,7 @@ function pct(n){return Number.isFinite(n)?(n*100).toFixed(1)+'%':'—'}
 function safeNum(x){let n=Number(x);return Number.isFinite(n)?n:null}
 function setStatus(ok,msg){binanceWsUp=!!ok;renderFeedStatus()}
 async function getJson(url,timeout=8000){const c=new AbortController(),t=setTimeout(()=>c.abort(),timeout);try{let r=await fetch(url,{signal:c.signal,cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);return await r.json()}finally{clearTimeout(t)}}
-let wsUrlIndex=0,coinbaseRetry=1500,coinbaseRestBusy=false,binanceWsUp=false,coinbaseWsUp=false,lastBinanceMessage=0,lastBinanceRest=0,binanceRestBusy=false;
+let wsUrlIndex=0,binanceWsUp=false,lastBinanceMessage=0,lastBinanceRest=0,binanceRestBusy=false;
 const binanceWsUrls=[
  'wss://stream.binance.us:9443/stream?streams=btcusdt@trade/btcusdt@kline_1m/btcusdt@depth5@100ms/btcusdt@ticker',
  'wss://stream.binance.us:443/stream?streams=btcusdt@trade/btcusdt@kline_1m/btcusdt@depth5@100ms/btcusdt@ticker'
@@ -94,44 +94,22 @@ function connect(){
   const url=binanceWsUrls[wsUrlIndex%binanceWsUrls.length];ws=new WebSocket(url);
   ws.onopen=()=>{wsRetry=1000;binanceWsUp=true;lastBinanceMessage=Date.now();renderFeedStatus()};
   ws.onmessage=e=>{lastBinanceMessage=Date.now();renderFeedStatus();try{const msg=JSON.parse(e.data),d=msg.data||msg,s=msg.stream||'';
-   if(s.includes('@trade')){binancePrice=+d.p;lastTick=Date.now();const q=Number(d.q),p=Number(d.p);if(Number.isFinite(q)&&q>0&&Number.isFinite(p)&&p>0){tradeFlow.push({t:lastTick,notional:p*q*(d.m?-1:1)});while(tradeFlow.length&&tradeFlow[0].t<lastTick-300000)tradeFlow.shift();}}
+   if(s.includes('@trade')){binancePrice=+d.p;lastTick=Date.now();price=binancePrice;window.__btcTerminalSpot={price:binancePrice,tick:lastTick,source:'Binance.US'};if(typeof window.__btcTerminalOnPrice==='function')window.__btcTerminalOnPrice(binancePrice,lastTick);if(typeof window.__btcTerminalOnChartPrice==='function')window.__btcTerminalOnChartPrice(binancePrice,lastTick);const q=Number(d.q),p=Number(d.p);if(Number.isFinite(q)&&q>0&&Number.isFinite(p)&&p>0){tradeFlow.push({t:lastTick,notional:p*q*(d.m?-1:1)});while(tradeFlow.length&&tradeFlow[0].t<lastTick-300000)tradeFlow.shift();}}
    else if(s.includes('@kline_1m')){const k=d.k;upsertCandle({t:k.t,o:+k.o,h:+k.h,l:+k.l,c:+k.c,v:+k.v,q:+k.q,takerBuy:+k.V,closed:k.x})}
    else if(s.includes('@depth5')){bids=(d.b||[]).map(x=>[+x[0],+x[1]]);asks=(d.a||[]).map(x=>[+x[0],+x[1]]);bookAt=Date.now()}
-   else if(s.includes('@ticker')){if(d.c)binancePrice=+d.c;if(d.P)dayChange=+d.P;if(d.v)volume=+d.v;lastTick=Date.now()}
+   else if(s.includes('@ticker')){if(d.c){binancePrice=+d.c;lastTick=Date.now();price=binancePrice;window.__btcTerminalSpot={price:binancePrice,tick:lastTick,source:'Binance.US'};if(typeof window.__btcTerminalOnPrice==='function')window.__btcTerminalOnPrice(binancePrice,lastTick);if(typeof window.__btcTerminalOnChartPrice==='function')window.__btcTerminalOnChartPrice(binancePrice,lastTick)}if(d.P)dayChange=+d.P;if(d.v)volume=+d.v}
   }catch(err){}};
   ws.onerror=()=>{binanceWsUp=false;setStatus(false,'Binance feed error · switching connection');try{ws.close()}catch(_){}};
   ws.onclose=()=>{binanceWsUp=false;renderFeedStatus();wsUrlIndex=(wsUrlIndex+1)%binanceWsUrls.length;setStatus(false,'Feed disconnected · reconnecting');scheduleReconnect()};
  }catch(e){wsUrlIndex=(wsUrlIndex+1)%binanceWsUrls.length;setStatus(false,'Feed unavailable · trying alternate port');scheduleReconnect()}
 }
-function connectCoinbase(){
- try{
-  coinbaseWs=new WebSocket('wss://ws-feed.exchange.coinbase.com');
-  coinbaseWs.onopen=()=>{coinbaseWsUp=true;coinbaseRetry=1500;renderFeedStatus();coinbaseWs.send(JSON.stringify({type:'subscribe',product_ids:['BTC-USD'],channels:['ticker','heartbeat']}))};
-  coinbaseWs.onmessage=e=>{try{const d=JSON.parse(e.data);if(d.type==='ticker'&&d.product_id==='BTC-USD'&&Number.isFinite(+d.price)){coinbasePrice=+d.price;price=coinbasePrice;coinbaseTick=Date.now();window.__btcTerminalSpot={price:coinbasePrice,tick:coinbaseTick};if(typeof window.__btcTerminalOnPrice==='function')window.__btcTerminalOnPrice(coinbasePrice,coinbaseTick);if(typeof window.__btcTerminalOnChartPrice==='function')window.__btcTerminalOnChartPrice(coinbasePrice,coinbaseTick)}}catch(_){}};
-  coinbaseWs.onclose=()=>{coinbaseWsUp=false;renderFeedStatus();setTimeout(connectCoinbase,coinbaseRetry);coinbaseRetry=Math.min(coinbaseRetry*1.8,20000)};
-  coinbaseWs.onerror=()=>{coinbaseWsUp=false;renderFeedStatus();try{coinbaseWs.close()}catch(_){}};
- }catch(_){setTimeout(connectCoinbase,5000)}
-}
-async function refreshCoinbaseRest(){
- if(coinbaseRestBusy)return;coinbaseRestBusy=true;
- try{
-  let d;
-  try{d=await getJson('https://api.exchange.coinbase.com/products/BTC-USD/ticker',5000);if(Number.isFinite(+d.price)){coinbasePrice=+d.price;price=coinbasePrice;coinbaseTick=Date.now()}}
-  catch(_){const x=await getJson('https://api.coinbase.com/v2/prices/BTC-USD/spot',5000);if(Number.isFinite(+x?.data?.amount)){coinbasePrice=+x.data.amount;price=coinbasePrice;coinbaseTick=Date.now()}}
- }catch(_){}
- finally{coinbaseRestBusy=false;if(Number.isFinite(coinbasePrice)){window.__btcTerminalSpot={price:coinbasePrice,tick:coinbaseTick||Date.now()};if(typeof window.__btcTerminalOnChartPrice==='function')window.__btcTerminalOnChartPrice(coinbasePrice,coinbaseTick||Date.now());if(typeof window.__btcTerminalOnPrice==='function')window.__btcTerminalOnPrice(coinbasePrice,coinbaseTick||Date.now());render()}}
-}
-
 function renderFeedStatus(){
- const now=Date.now(),cbFresh=coinbaseTick>0&&now-coinbaseTick<15000;
- const bnWsFresh=binanceWsUp&&lastBinanceMessage>0&&now-lastBinanceMessage<15000;
- const bnRestFresh=lastBinanceRest>0&&now-lastBinanceRest<15000;
+ const now=Date.now(),wsFresh=binanceWsUp&&lastBinanceMessage>0&&now-lastBinanceMessage<5000;
+ const restFresh=lastBinanceRest>0&&now-lastBinanceRest<15000;
  const dot=$('wsdot'),label=$('wsstatus');if(!dot||!label)return;
- if(cbFresh&&bnWsFresh){dot.className='dot ok';label.textContent='Coinbase live · Binance WebSocket live';}
- else if(cbFresh&&bnRestFresh){dot.className='dot';label.textContent='Coinbase live · Binance REST backup (WebSocket reconnecting)';}
- else if(cbFresh){dot.className='dot';label.textContent='Coinbase live · Binance feed reconnecting';}
- else if(bnWsFresh){dot.className='dot';label.textContent='Binance connected · waiting for Coinbase price';}
- else{dot.className='dot bad';label.textContent='Market feeds disconnected · reconnecting';}
+ if(wsFresh){dot.className='dot ok';label.textContent='Binance.US live · WebSocket';}
+ else if(restFresh){dot.className='dot';label.textContent='Binance.US REST backup · WebSocket reconnecting';}
+ else{dot.className='dot bad';label.textContent='Binance.US feed disconnected · reconnecting';}
 }
 async function refreshBinanceRest(){
  if(binanceRestBusy)return;binanceRestBusy=true;
@@ -141,22 +119,32 @@ async function refreshBinanceRest(){
    getJson('https://api.binance.us/api/v3/ticker/24hr?symbol=BTCUSDT',6000)
   ]);
   if(Array.isArray(ks))for(const k of ks)upsertCandle({t:+k[0],o:+k[1],h:+k[2],l:+k[3],c:+k[4],v:+k[5],q:+k[7],takerBuy:+k[9],closed:Date.now()>+k[0]+60000});
-  if(t){if(Number.isFinite(+t.lastPrice))binancePrice=+t.lastPrice;if(Number.isFinite(+t.priceChangePercent))dayChange=+t.priceChangePercent;if(Number.isFinite(+t.volume))volume=+t.volume;}
   lastBinanceRest=Date.now();
- }catch(e){console.warn('Binance REST indicator backup failed',e)}
- finally{binanceRestBusy=false;renderFeedStatus()}
+  const wsFresh=binanceWsUp&&Date.now()-lastBinanceMessage<5000;
+  if(t){
+   if(Number.isFinite(+t.lastPrice)&&!wsFresh){
+    binancePrice=+t.lastPrice;price=binancePrice;lastTick=Date.now();
+    window.__btcTerminalSpot={price:binancePrice,tick:lastTick,source:'Binance.US REST'};
+    if(typeof window.__btcTerminalOnPrice==='function')window.__btcTerminalOnPrice(binancePrice,lastTick);
+    if(typeof window.__btcTerminalOnChartPrice==='function')window.__btcTerminalOnChartPrice(binancePrice,lastTick);
+   }
+   if(Number.isFinite(+t.priceChangePercent))dayChange=+t.priceChangePercent;
+   if(Number.isFinite(+t.volume))volume=+t.volume;
+  }
+ }catch(e){console.warn('Binance.US REST price/candle backup failed',e)}
+ finally{binanceRestBusy=false;renderFeedStatus();if(Number.isFinite(binancePrice))render()}
 }
 function scheduleReconnect(){setTimeout(connect,wsRetry);wsRetry=Math.min(wsRetry*1.7,20000)}
 function upsertCandle(c){const i=candles.findIndex(x=>x.t===c.t);if(i>=0)candles[i]=c;else{candles.push(c);candles.sort((a,b)=>a.t-b.t);candles=candles.slice(-1200)}}
 async function initCandles(){
- try{const a=await getJson('https://api.binance.us/api/v3/klines?symbol=BTCUSDT&interval=1m&limit=1000');candles=a.map(k=>({t:k[0],o:+k[1],h:+k[2],l:+k[3],c:+k[4],v:+k[5],q:+k[7],takerBuy:+k[9],closed:true}));if(candles.length)return}catch(e){console.warn('Binance.US candle history unavailable; trying Coinbase',e)}
+ try{const a=await getJson('https://api.binance.us/api/v3/klines?symbol=BTCUSDT&interval=1m&limit=1000');candles=a.map(k=>({t:k[0],o:+k[1],h:+k[2],l:+k[3],c:+k[4],v:+k[5],q:+k[7],takerBuy:+k[9],closed:true}));if(candles.length)return}catch(e){console.warn('Binance.US candle history unavailable; trying Binance.US',e)}
  try{
-  // Coinbase caps candle responses at 300 rows. Page backward in 1m chunks
+  // Binance.US caps candle responses at 300 rows. Page backward in 1m chunks
   // so the 15m model has enough history even when Binance.US is unavailable.
   const end=Date.now(),all=[];let pageEnd=end;
   for(let page=0;page<4;page++){
    const pageStart=pageEnd-299*60000;
-   const a=await getJson('https://api.exchange.coinbase.com/products/BTC-USD/candles?granularity=60&start='+encodeURIComponent(new Date(pageStart).toISOString())+'&end='+encodeURIComponent(new Date(pageEnd).toISOString()),8000);
+   const a=await getJson('https://api.exchange.binance.com/products/BTC-USD/candles?granularity=60&start='+encodeURIComponent(new Date(pageStart).toISOString())+'&end='+encodeURIComponent(new Date(pageEnd).toISOString()),8000);
    if(Array.isArray(a))all.push(...a);
    pageEnd=pageStart;
   }
@@ -164,7 +152,7 @@ async function initCandles(){
   for(const k of all)unique.set(+k[0],{t:+k[0]*1000,o:+k[3],h:+k[2],l:+k[1],c:+k[4],v:+k[5],q:+k[5],takerBuy:+k[5]*.5,closed:true});
   const loaded=[...unique.values()].sort((x,y)=>x.t-y.t);
   if(loaded.length>=300)candles=loaded.slice(-1200);
-  else throw Error('Coinbase returned only '+loaded.length+' minute candles');
+  else throw Error('Binance.US returned only '+loaded.length+' minute candles');
  }catch(e){console.error('Both candle history sources failed',e)}
 }
 async function refreshBook(){try{const d=await getJson('https://api.binance.us/api/v3/depth?symbol=BTCUSDT&limit=5',5000);bids=d.bids.map(x=>[+x[0],+x[1]]);asks=d.asks.map(x=>[+x[0],+x[1]]);bookAt=Date.now()}catch(e){}}
@@ -184,7 +172,7 @@ function calcEdge(now=Date.now()){
  const cvd=flow.length?flow.reduce((sum,x)=>sum+x.notional,0):null;
  const total=flow.reduce((sum,x)=>sum+Math.abs(x.notional),0);
  const cvdRatio=total>0?cvd/total:null;
- const priceNow=coinbaseTick&&now-coinbaseTick<15000&&Number.isFinite(coinbasePrice)?coinbasePrice:binancePrice;
+ const priceNow=lastTick&&now-lastTick<15000&&Number.isFinite(binancePrice)?binancePrice:binancePrice;
  const bars=candles.filter(x=>x.t>=now-16*60000).sort((x,y)=>x.t-y.t);
  const tr=[];for(let i=1;i<bars.length;i++){const c=bars[i],prev=bars[i-1].c;tr.push(Math.max(c.h-c.l,Math.abs(c.h-prev),Math.abs(c.l-prev)));}
  const recentTr=tr.slice(-14),atr=recentTr.length?recentTr.reduce((sum,v)=>sum+v,0)/recentTr.length:null;
@@ -212,7 +200,7 @@ function renderEdge(){
 function ichimokuMid(bars,end,period){if(end<period-1)return null;let high=-Infinity,low=Infinity;for(let i=end-period+1;i<=end;i++){high=Math.max(high,bars[i].h);low=Math.min(low,bars[i].l)}return (high+low)/2}
 let ichiSamples=[];
 function calcIchimoku(now=Date.now()){
- const bars=aggregate(1).map(b=>({...b})),live=Number.isFinite(coinbasePrice)&&coinbasePrice>0?coinbasePrice:(Number.isFinite(price)?price:bars.at(-1)?.c),minute=Math.floor(now/60000)*60000;
+ const bars=aggregate(1).map(b=>({...b})),live=Number.isFinite(binancePrice)&&binancePrice>0?binancePrice:(Number.isFinite(price)?price:bars.at(-1)?.c),minute=Math.floor(now/60000)*60000;
  if(Number.isFinite(live)&&live>0){
   const last=bars.at(-1);
   if(last&&last.t===minute){last.h=Math.max(last.h,live);last.l=Math.min(last.l,live);last.c=live;}
@@ -242,7 +230,7 @@ function drawIchimoku(m){
  if(c.width!==Math.floor(w*dpr)||c.height!==Math.floor(h*dpr)){c.width=Math.floor(w*dpr);c.height=Math.floor(h*dpr)}
  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
  const bars=m.bars.slice(-10),left=52,right=w-8,top=10,bottom=h-24;
- const live=Number.isFinite(coinbasePrice)&&coinbasePrice>0?coinbasePrice:m.px;
+ const live=Number.isFinite(binancePrice)&&binancePrice>0?binancePrice:m.px;
  const values=bars.flatMap(b=>[b.h,b.l]).concat([m.top,m.bottom,m.futureTop,m.futureBottom,m.tenkan,m.kijun,live]);
  let lo=Math.min(...values),hi=Math.max(...values),pad=Math.max((hi-lo)*.16,2);lo-=pad;hi+=pad;
  const x=i=>left+i/Math.max(1,bars.length-1)*(right-left),y=v=>bottom-(v-lo)/(hi-lo)*(bottom-top);
@@ -308,7 +296,7 @@ function signalFor(h,m){
  const strength=Math.round(Math.min(95,Math.abs(s)*.72+18));
  return {score:s,dir,strength,parts,quality:nQuality(m)};
 }
-function nQuality(m){return m.barCount>=80&&m.bar15Count>=22&&Date.now()-coinbaseTick<5000?'GOOD':m.barCount>=25?'LIMITED':'LOW'}
+function nQuality(m){return m.barCount>=80&&m.bar15Count>=22&&Date.now()-lastTick<5000?'GOOD':m.barCount>=25?'LIMITED':'LOW'}
 const fiveMinuteConfirmation={round:0,lastEval:0,dir:null,streak:0,signal:null};
 const FIVE_MIN_WARMUP_MS=40000;
 function updateFiveMinuteConfirmation(raw,now=Date.now()){
@@ -320,7 +308,7 @@ function updateFiveMinuteConfirmation(raw,now=Date.now()){
  if(elapsed<FIVE_MIN_WARMUP_MS)return {signal:null,label:'CALIBRATING',detail:'Collecting first 40 seconds of live-round data · '+Math.ceil((FIVE_MIN_WARMUP_MS-elapsed)/1000)+'s remaining'};
  if(now-fiveMinuteConfirmation.lastEval>=1000){
   fiveMinuteConfirmation.lastEval=now;
-  const edge=calcEdge(now),feedsReady=!!(edge.ready&&coinbaseTick>0&&now-coinbaseTick<15000);
+  const edge=calcEdge(now),feedsReady=!!(edge.ready&&lastTick>0&&now-lastTick<15000);
   if(!feedsReady||!raw||raw.dir==='NEUTRAL'){
    fiveMinuteConfirmation.dir=null;fiveMinuteConfirmation.streak=0;fiveMinuteConfirmation.signal=null;
   }else if(raw.dir===fiveMinuteConfirmation.dir){
@@ -330,16 +318,16 @@ function updateFiveMinuteConfirmation(raw,now=Date.now()){
    fiveMinuteConfirmation.dir=raw.dir;fiveMinuteConfirmation.streak=1;fiveMinuteConfirmation.signal=raw;
   }
  }
- const edge=calcEdge(now),feedsReady=!!(edge.ready&&coinbaseTick>0&&now-coinbaseTick<15000);
- if(!feedsReady)return {signal:null,label:'WAITING FOR FEEDS',detail:!edge.ready?'Waiting for live order-book or trade-flow data':'Waiting for a fresh Coinbase price'};
+ const edge=calcEdge(now),feedsReady=!!(edge.ready&&lastTick>0&&now-lastTick<15000);
+ if(!feedsReady)return {signal:null,label:'WAITING FOR FEEDS',detail:!edge.ready?'Waiting for live order-book or trade-flow data':'Waiting for a fresh Binance.US price'};
  if(fiveMinuteConfirmation.streak>=3&&fiveMinuteConfirmation.signal)return {signal:fiveMinuteConfirmation.signal,label:'CONFIRMED',detail:'Direction held for 3 consecutive checks after 40-second warm-up'};
  if(!raw)return {signal:null,label:'WAITING',detail:'Need more candle data'};
  if(raw.dir==='NEUTRAL')return {signal:null,label:'CONFIRMING',detail:'Signals are mixed · waiting for a clear direction'};
  return {signal:null,label:'CONFIRMING',detail:'Direction checks '+fiveMinuteConfirmation.streak+'/3 · 40-second warm-up complete'};
 }
 function render(){
- price=coinbasePrice;window.__btcTerminalSpot={price:coinbasePrice,tick:coinbaseTick};const m=calc();model=m||{};
- if(price){$('spot').textContent='$'+fmt(price);$('lasttick').textContent=coinbaseTick?'Coinbase updated '+fmtTime(coinbaseTick):'Waiting for Coinbase';}
+ price=binancePrice;window.__btcTerminalSpot={price:binancePrice,tick:lastTick};const m=calc();model=m||{};
+ if(price){$('spot').textContent='$'+fmt(price);$('lasttick').textContent=lastTick?'Binance.US updated '+fmtTime(lastTick):'Waiting for Binance.US';}
  $('daychange').textContent=dayChange===null?'24h change unavailable':fmtPct(dayChange);$('daychange').className=dayChange>=0?'positive':'negative';
  $('volume').textContent=volume?volume.toLocaleString('en-US',{maximumFractionDigits:0}):'—';
  if(m){
@@ -404,14 +392,14 @@ async function refreshPolymarketStrike(){
  if(el)el.textContent=polymarketStrike!==null&&polymarketStrikeWindow===windowKey?'$'+fmt(polymarketStrike):'Awaiting confirmed Polymarket strike';
 }
 function lockAndResolve(){
- if(!coinbasePrice)return;const now=Date.now();
+ if(!binancePrice)return;const now=Date.now();
  for(const [h,ms] of Object.entries(horizons)){
  const b=boundary(now,ms),key=h+':'+b;
  if(!predictions.some(p=>p.key===key)){
  const raw=signalFor(h,calc()),sig=h==='5m'?(fiveMinuteConfirmation.round===b&&fiveMinuteConfirmation.streak>=3?fiveMinuteConfirmation.signal:null):raw;
- if(sig){predictions.unshift({key,h,start:b,end:b+ms,created:now,entry:coinbasePrice,dir:sig.dir,score:sig.score,strength:sig.strength,quality:sig.quality,resolved:false,late:now-b>5000});saveLog()}
+ if(sig){predictions.unshift({key,h,start:b,end:b+ms,created:now,entry:binancePrice,dir:sig.dir,score:sig.score,strength:sig.strength,quality:sig.quality,resolved:false,late:now-b>5000});saveLog()}
  }
- for(const p of predictions){if(p.h===h&&!p.resolved&&now>=p.end){p.exit=coinbasePrice;p.resolved=true;p.actual=coinbasePrice>p.entry?'UP':coinbasePrice<p.entry?'DOWN':'FLAT';p.correct=p.dir==='NEUTRAL'?p.actual==='FLAT':p.dir===p.actual; p.resolvedAt=now;saveLog()}}
+ for(const p of predictions){if(p.h===h&&!p.resolved&&now>=p.end){p.exit=binancePrice;p.resolved=true;p.actual=binancePrice>p.entry?'UP':binancePrice<p.entry?'DOWN':'FLAT';p.correct=p.dir==='NEUTRAL'?p.actual==='FLAT':p.dir===p.actual; p.resolvedAt=now;saveLog()}}
  }
 }
 function renderLog(){
@@ -479,7 +467,7 @@ function renderMarkets(){
  const content=$('pmcontent');let rows='';
  for(const h of Object.keys(horizons)){
  const mk=marketMatches[h];if(!mk){rows+=`<div class="marketrow"><div><div class="marketname">${h.toUpperCase()} · No matching live market</div><div class="small">No exact BTC up/down contract found</div></div><span class="pill warn">NO MATCH</span><span class="small">—</span></div>`;$('pmmini-'+h).textContent='No match';continue}
- const up=mk._up,down=mk._down,raw=signalFor(h,model),sig=h==='5m'?(fiveMinuteConfirmation.round===boundary(Date.now(),300000)&&fiveMinuteConfirmation.streak>=3?fiveMinuteConfirmation.signal:null):raw;const ruleText=String(mk.description||mk._event?.description||'');const source=/chainlink/i.test(ruleText)?(/twap/i.test(ruleText)?'Chainlink BTC/USD 60s TWAP':'Chainlink BTC/USD'):/coinbase/i.test(ruleText)?'Coinbase BTC-USD':/binance/i.test(ruleText)?'Binance BTC/USDT':'Check contract rules';
+ const up=mk._up,down=mk._down,raw=signalFor(h,model),sig=h==='5m'?(fiveMinuteConfirmation.round===boundary(Date.now(),300000)&&fiveMinuteConfirmation.streak>=3?fiveMinuteConfirmation.signal:null):raw;const ruleText=String(mk.description||mk._event?.description||'');const source=/chainlink/i.test(ruleText)?(/twap/i.test(ruleText)?'Chainlink BTC/USD 60s TWAP':'Chainlink BTC/USD'):/binance/i.test(ruleText)?'Binance.US BTC-USD':/binance/i.test(ruleText)?'Binance BTC/USDT':'Check contract rules';
  const align=!sig||!Number.isFinite(up)?'INSUFFICIENT':(sig.dir==='UP'&&up>=.55)||(sig.dir==='DOWN'&&up<=.45)||(sig.dir==='NEUTRAL'&&up>.45&&up<.55)?'ALIGNED':'DISAGREEMENT';
  rows+=`<div class="marketrow"><div><div class="marketname">${h.toUpperCase()} · ${esc(mk.question||mk._event?.title||'BTC market')}</div><div class="small">Settlement: ${esc(source)} · ${mk._time?'Odds updated '+fmtTime(mk._time):'Price unavailable'} · <a target="_blank" rel="noopener" href="https://polymarket.com/event/${encodeURIComponent(mk._slug||'')}">Open market ↗</a></div><div class="small">Model: ${sig?sig.dir+' · strength '+sig.strength+'/100':'insufficient data'} · ${align==='INSUFFICIENT'?'No comparison':align==='ALIGNED'?'Direction broadly aligned':'Direction differs from market odds'}</div></div><div><div class="odds uptext">${Number.isFinite(up)?pct(up):'—'}</div><div class="small">UP</div></div><div><div class="odds downtext">${Number.isFinite(down)?pct(down):'—'}</div><div class="small">DOWN</div><span class="pill ${align==='ALIGNED'?'good':align==='DISAGREEMENT'?'warn':''}">${align}</span></div></div>`;
  $('pmmini-'+h).textContent=Number.isFinite(up)?'UP '+pct(up):'Price unavailable';
@@ -488,7 +476,7 @@ function renderMarkets(){
 }
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function sampleLiveRsi(){
- const now=Date.now(),activePrice=coinbaseTick&&now-coinbaseTick<15000&&Number.isFinite(coinbasePrice)&&coinbasePrice>0?coinbasePrice:(Number.isFinite(binancePrice)&&binancePrice>0?binancePrice:null);
+ const now=Date.now(),activePrice=lastTick&&now-lastTick<15000&&Number.isFinite(binancePrice)&&binancePrice>0?binancePrice:(Number.isFinite(binancePrice)&&binancePrice>0?binancePrice:null);
  if(activePrice!==null){
   const last=rsiPriceSamples.at(-1);
   if(!last||now-last.t>=RSI_SAMPLE_MS)rsiPriceSamples.push({t:now,p:activePrice});
@@ -615,7 +603,7 @@ function drawChart(){
  }
  if(Number.isFinite(price)&&price>0){ctx.fillStyle='#dce9f8';ctx.font='bold 10px system-ui';ctx.textAlign='right';ctx.fillText('$'+fmt(price),right-2,top+10);ctx.textAlign='left'}
  ctx.fillStyle='#8da0b8';ctx.font='10px system-ui';ctx.fillText('ROUND START',left,bottom+17);ctx.textAlign='right';ctx.fillText('ROUND END',right,bottom+17);ctx.textAlign='left';
- const info=$('price-chart-reference');if(info)info.textContent='Coinbase live ticks · 5-minute round · resets at '+fmtTime(start)+(Number.isFinite(strike)?' · Strike '+money(strike):' · Waiting for Polymarket strike');
+ const info=$('price-chart-reference');if(info)info.textContent='Binance.US live ticks · 5-minute round · resets at '+fmtTime(start)+(Number.isFinite(strike)?' · Strike '+money(strike):' · Waiting for Polymarket strike');
 }
 function refreshAll(){render();lockAndResolve()}
 $('refresh').addEventListener('click',async()=>{await initCandles();await refreshBook();await discoverMarkets();refreshAll()});
@@ -623,10 +611,10 @@ document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{doc
 window.addEventListener('resize',()=>{drawChart()});
 (async()=>{
  // Start live feeds and chart timers immediately; slow HTTP lookups must not block RSI sampling.
- connect();connectCoinbase();refreshCoinbaseRest();
+ connect();connectBinance.US();refreshBinance.USRest();
  setInterval(refreshAll,1000);
  setInterval(sampleLiveRsi,RSI_SAMPLE_MS);
- setInterval(refreshBook,5000);setInterval(refreshPolymarketStrike,5000);setInterval(refreshCoinbaseRest,4000);
+ setInterval(refreshBook,5000);setInterval(refreshPolymarketStrike,5000);setInterval(refreshBinance.USRest,4000);
  refreshBinanceRest();setInterval(refreshBinanceRest,5000);setInterval(renderFeedStatus,1000);
  setInterval(discoverMarkets,30000);setInterval(refreshMarketPrices,10000);
  initCandles().then(()=>{refreshAll();drawChart()}).catch(e=>console.error('Candle history init failed',e));

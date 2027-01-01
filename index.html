@@ -245,16 +245,22 @@ function renderEdge(){
  return e;
 }
 function ichimokuMid(bars,end,period){if(end<period-1)return null;let high=-Infinity,low=Infinity;for(let i=end-period+1;i<=end;i++){high=Math.max(high,bars[i].h);low=Math.min(low,bars[i].l)}return (high+low)/2}
-let ichiSamples=[];
+let ichiSamples=[],microIchiBars=[];
+function updateMicroIchimokuBars(live,now=Date.now()){
+ if(!Number.isFinite(live)||live<=0)return microIchiBars;
+ const bucket=Math.floor(now/1000)*1000,last=microIchiBars.at(-1);
+ if(last&&last.t===bucket){last.h=Math.max(last.h,live);last.l=Math.min(last.l,live);last.c=live;}
+ else{const open=last?last.c:live;microIchiBars.push({t:bucket,o:open,h:Math.max(open,live),l:Math.min(open,live),c:live});}
+ while(microIchiBars.length>180)microIchiBars.shift();
+ return microIchiBars;
+}
 function calcIchimoku(now=Date.now()){
- // Micro Ichimoku: standard 9/26/52 periods calculated from 1-minute candles.
- // The forming minute is updated with every live spot tick, so the lines react
- // to new intraminute highs/lows instead of waiting for a 5-minute candle close.
- const bars=aggregate(1).map(b=>({...b}));
- const live=Number.isFinite(binancePrice)&&binancePrice>0?binancePrice:(Number.isFinite(price)?price:bars.at(-1)?.c);
- const bucket=Math.floor(now/60000)*60000;
- if(Number.isFinite(live)&&live>0){const last=bars.at(-1);if(last&&last.t===bucket){last.h=Math.max(last.h,live);last.l=Math.min(last.l,live);last.c=live;}else if(last&&bucket>last.t){bars.push({t:bucket,o:last.c,h:Math.max(last.c,live),l:Math.min(last.c,live),c:live,v:0,takerBuy:0});}}
- const n=bars.length;if(n<80)return {ready:false,count:n,needed:80};
+ // True micro Ichimoku: 9/26/52 rolling one-second price bars.
+ // Each live tick updates the active second's high/low/close, so the
+ // conversion and base lines can react within seconds rather than minutes.
+ const live=Number.isFinite(binancePrice)&&binancePrice>0?binancePrice:(Number.isFinite(price)?price:null);
+ const bars=updateMicroIchimokuBars(live,now);
+ const n=bars.length;if(n<79)return {ready:false,count:n,needed:79};
  const last=n-1,tenkan=ichimokuMid(bars,last,9),kijun=ichimokuMid(bars,last,26),prior=last-26;
  const spanA=(ichimokuMid(bars,prior,9)+ichimokuMid(bars,prior,26))/2,spanB=ichimokuMid(bars,prior,52),futureA=(tenkan+kijun)/2,futureB=ichimokuMid(bars,last,52);
  if([tenkan,kijun,spanA,spanB,futureA,futureB].some(v=>!Number.isFinite(v)))return {ready:false,count:n,needed:80};
@@ -276,9 +282,9 @@ function recordIchimokuSample(m,now=Date.now()){
 function renderIchimoku(){
  const m=calcIchimoku(),put=(id,v)=>{const e=$(id);if(e)e.textContent=v},tone=(id,cls)=>{const e=$(id);if(e)e.className='metric '+cls};
  recordIchimokuSample(m);
- if(!m.ready){put('ichi-status','WARMING UP');put('ichi-summary','Need '+(m.needed-m.count)+' more 1-minute candles · '+m.count+' available');return}
+ if(!m.ready){put('ichi-status','WARMING UP');put('ichi-summary','MICRO warming up · need '+(m.needed-m.count)+' more seconds · '+m.count+' samples');return}
  const money=v=>'$'+fmt(v);put('ichi-status',m.bias);$('ichi-status').className='pill '+(m.bias==='BULLISH'?'good':m.bias==='BEARISH'?'bad':'warn');
- put('ichi-summary','MICRO Ichimoku 9 / 26 / 52 · 1-minute candles · live intraminute updates · 26-minute displacement');
+ put('ichi-summary','ULTRA-MICRO Ichimoku 9 / 26 / 52 · 1-second bars · live tick updates · 26-second displacement');
  put('ichi-tenkan',money(m.tenkan));put('ichi-kijun',money(m.kijun));
  put('ichi-cloud',money(m.bottom)+' – '+money(m.top));put('ichi-cloud-note','Span A '+money(m.spanA)+' · Span B '+money(m.spanB));
  put('ichi-future',money(Math.min(m.futureA,m.futureB))+' – '+money(Math.max(m.futureA,m.futureB)));

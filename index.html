@@ -18,7 +18,8 @@
 <body><div class="wrap">
 <header class="top"><div class="brand"><div class="logo">₿</div><div><h1>BTC PREDICTION TERMINAL</h1><div class="sub">BINANCE.US BTC-USD + BINANCE INDICATORS × POLYMARKET</div></div></div><div class="status"><i class="dot" id="wsdot"></i><span id="wsstatus">Connecting feed…</span></div></header>
 <section class="pricebar">
- <div class="panel pricepanel"><div class="eyebrow">BINANCE.US BTC / USD · LIVE SPOT</div><div class="bigprice" id="spot">—</div><div class="small"><span id="daychange">Waiting for ticker</span> · <span id="lasttick">—</span></div></div>
+ <div class="panel pricepanel"><div class="eyebrow">BINANCE.US BTC / USD · LIVE SPOT</div><div class="bigprice" id="spot">—</div><div class="small"><span id="daychange">Waiting for ticker</span> · <span id="lasttick">—</span></div>
+ <div class="small" id="average-reference">60s TWAP warming up · Round Δ —</div></div>
  <div class="panel"><div class="eyebrow">24h volume</div><div class="metric" id="volume">—</div><div class="small">BTC</div></div>
  <div class="panel"><div class="eyebrow">RSI (7) · 5M</div><div class="metric" id="rsi">—</div><div class="small">5-minute candles</div></div>
  <div class="panel"><div class="eyebrow">Order book imbalance</div><div class="metric" id="imbalance">—</div><div class="small">Top 5 levels · snapshot stream</div></div>
@@ -76,20 +77,50 @@ const horizons={'5m':300000,'15m':900000,'1h':3600000};
 let price=null,binancePrice=null,dayChange=null,volume=null,lastTick=0,candles=[], bids=[], asks=[], bookAt=0, ws=null, wsRetry=1000, marketMatches={}, model={}, lastUi=0, lastPm=0, predictions=loadLog(),polymarketStrike=null,polymarketStrikeWindow=0,polymarketActiveWindow=0,strikeFetchBusy=false,polymarketCandidate=null,polymarketCandidateWindow=0,polymarketCandidateAt=0,polymarketCandidateCount=0;
 const tradeFlow=[];
 let coinbaseWs=null,krakenWs=null,coinbaseRetry=1000,krakenRetry=1000,coinbaseLastMessage=0,krakenLastMessage=0,coinbaseLastTick=0,krakenLastTick=0,coinbaseWsUp=false,krakenWsUp=false,livePriceSource='Binance.US';
+let coinbasePrice=null,krakenPrice=null,binanceBackupPrice=null,averageSamples=[],roundAverageStart=0,roundAverageValue=null;
+function getAverageReference(now=Date.now()){
+ const values=[];
+ if(coinbasePrice!==null&&now-coinbaseLastTick<5000)values.push(coinbasePrice);
+ if(krakenPrice!==null&&now-krakenLastTick<5000)values.push(krakenPrice);
+ if(!values.length&&binanceBackupPrice!==null&&now-lastBinanceRest<15000)values.push(binanceBackupPrice);
+ if(!values.length)return null;
+ return values.reduce((a,b)=>a+b,0)/values.length;
+}
+function getRollingTwap(now=Date.now(),windowMs=60000){
+ const start=now-windowMs,rows=averageSamples.filter(x=>x.t<=now);
+ if(!rows.length||rows[0].t>start)return null;
+ let total=0,covered=0;
+ for(let i=0;i<rows.length;i++){
+  const a=rows[i],b=rows[i+1],from=Math.max(start,a.t),to=Math.min(now,b?b.t:now);
+  if(to>from){total+=a.p*(to-from);covered+=to-from;}
+ }
+ return covered>=Math.min(15000,windowMs*0.25)?total/covered:null;
+}
 function publishLivePrice(value,source,now=Date.now()){
  const p=Number(value);if(!Number.isFinite(p)||p<=0)return;
- const coinbaseFresh=coinbaseLastMessage>0&&now-coinbaseLastMessage<5000,krakenFresh=krakenLastMessage>0&&now-krakenLastMessage<5000;
- if(source==='Kraken'&&coinbaseFresh)return;
- if(source==='Binance.US'&&(coinbaseFresh||krakenFresh))return;
- binancePrice=price=p;lastTick=now;livePriceSource=source;window.__btcTerminalSpot={price:p,tick:now,source};
- if(typeof window.__btcTerminalOnPrice==='function')window.__btcTerminalOnPrice(p,now);
- if(typeof window.__btcTerminalOnChartPrice==='function')window.__btcTerminalOnChartPrice(p,now);
+ if(source==='Coinbase BTC-USD'){coinbasePrice=p;coinbaseLastTick=now;}
+ else if(source==='Kraken BTC/USD'){krakenPrice=p;krakenLastTick=now;}
+ else if(source==='Binance.US'){binanceBackupPrice=p;}
+ const avg=getAverageReference(now);if(avg===null)return;
+ const prior=averageSamples.at(-1);
+ if(prior&&prior.t===now)prior.p=avg;else averageSamples.push({t:now,p:avg});
+ while(averageSamples.length&&averageSamples[0].t<now-65000)averageSamples.shift();
+ const round=Math.floor(now/PRICE_ROUND_MS)*PRICE_ROUND_MS;
+ if(round!==roundAverageStart){roundAverageStart=round;roundAverageValue=avg;}
+ else if(roundAverageValue===null)roundAverageValue=avg;
+ const twap=getRollingTwap(now);
+ const sources=[coinbasePrice!==null&&now-coinbaseLastTick<5000?'Coinbase':null,krakenPrice!==null&&now-krakenLastTick<5000?'Kraken':null].filter(Boolean);
+ livePriceSource=sources.length===2?'Coinbase + Kraken average':sources.length===1?sources[0]+' live': 'Binance.US fallback';
+ binancePrice=price=avg;lastTick=now;
+ window.__btcTerminalSpot={price:avg,tick:now,source:livePriceSource,twap,roundAverage:roundAverageValue,roundChange:roundAverageValue===null?null:avg-roundAverageValue};
+ if(typeof window.__btcTerminalOnPrice==='function')window.__btcTerminalOnPrice(avg,now);
+ if(typeof window.__btcTerminalOnChartPrice==='function')window.__btcTerminalOnChartPrice(avg,now);
  const bucket=Math.floor(now/60000)*60000,last=candles.at(-1);
- if(last&&last.t===bucket){last.h=Math.max(last.h,p);last.l=Math.min(last.l,p);last.c=p;}
- else if(last&&bucket>last.t)candles.push({t:bucket,o:last.c,h:Math.max(last.c,p),l:Math.min(last.c,p),c:p,v:0,q:0,takerBuy:0,closed:false});
+ if(last&&last.t===bucket){last.h=Math.max(last.h,avg);last.l=Math.min(last.l,avg);last.c=avg;}
+ else if(last&&bucket>last.t)candles.push({t:bucket,o:last.c,h:Math.max(last.c,avg),l:Math.min(last.c,avg),c:avg,v:0,q:0,takerBuy:0,closed:false});
 }
-function connectCoinbase(){try{coinbaseWs=new WebSocket('wss://ws-feed.exchange.coinbase.com');coinbaseWs.onopen=()=>{coinbaseRetry=1000;coinbaseWsUp=true;coinbaseLastMessage=Date.now();coinbaseWs.send(JSON.stringify({type:'subscribe',product_ids:['BTC-USD'],channels:['ticker','heartbeat']}));renderFeedStatus();};coinbaseWs.onmessage=e=>{coinbaseLastMessage=Date.now();coinbaseWsUp=true;try{const d=JSON.parse(e.data);if(d.type==='ticker'&&d.product_id==='BTC-USD'&&Number.isFinite(+d.price)){coinbaseLastTick=Date.now();publishLivePrice(+d.price,'Coinbase BTC-USD',coinbaseLastTick);const size=Number(d.last_size);if(size>0){const signed=String(d.side).toLowerCase()==='sell'?-1:1;tradeFlow.push({t:coinbaseLastTick,notional:+d.price*size*signed});while(tradeFlow.length&&tradeFlow[0].t<coinbaseLastTick-300000)tradeFlow.shift();}}}catch(err){console.warn('Coinbase message parse failed',err)}};coinbaseWs.onerror=()=>{coinbaseWsUp=false;renderFeedStatus();try{coinbaseWs.close()}catch(_){}};coinbaseWs.onclose=()=>{coinbaseWsUp=false;coinbaseLastMessage=0;renderFeedStatus();setTimeout(connectCoinbase,coinbaseRetry);coinbaseRetry=Math.min(coinbaseRetry*1.7,20000);};}catch(e){coinbaseWsUp=false;setTimeout(connectCoinbase,coinbaseRetry);coinbaseRetry=Math.min(coinbaseRetry*1.7,20000);}}
-function connectKraken(){try{krakenWs=new WebSocket('wss://ws.kraken.com/v2');krakenWs.onopen=()=>{krakenRetry=1000;krakenWs.send(JSON.stringify({method:'subscribe',params:{channel:'ticker',symbol:['BTC/USD'],event_trigger:'trades',snapshot:true}}));renderFeedStatus();};krakenWs.onmessage=e=>{krakenLastMessage=Date.now();krakenWsUp=true;try{const d=JSON.parse(e.data);if(d.channel==='ticker'&&Array.isArray(d.data)){for(const item of d.data){if(item.symbol==='BTC/USD'&&Number.isFinite(+item.last)){krakenLastTick=Date.now();publishLivePrice(+item.last,'Kraken BTC/USD',krakenLastTick);}}}}catch(err){console.warn('Kraken message parse failed',err)}};krakenWs.onerror=()=>{krakenWsUp=false;renderFeedStatus();try{krakenWs.close()}catch(_){}};krakenWs.onclose=()=>{krakenWsUp=false;krakenLastMessage=0;renderFeedStatus();setTimeout(connectKraken,krakenRetry);krakenRetry=Math.min(krakenRetry*1.7,20000);};}catch(e){krakenWsUp=false;setTimeout(connectKraken,krakenRetry);krakenRetry=Math.min(krakenRetry*1.7,20000);}}
+function connectCoinbase(){try{coinbaseWs=new WebSocket('wss://ws-feed.exchange.coinbase.com');coinbaseWs.onopen=()=>{coinbaseRetry=1000;coinbaseWsUp=true;coinbaseLastMessage=Date.now();coinbaseWs.send(JSON.stringify({type:'subscribe',product_ids:['BTC-USD'],channels:['ticker','heartbeat']}));renderFeedStatus();};coinbaseWs.onmessage=e=>{coinbaseLastMessage=Date.now();coinbaseWsUp=true;try{const d=JSON.parse(e.data);if(d.type==='ticker'&&d.product_id==='BTC-USD'&&Number.isFinite(+d.price)){publishLivePrice(+d.price,'Coinbase BTC-USD',Date.now());const size=Number(d.last_size);if(size>0){const signed=String(d.side).toLowerCase()==='sell'?-1:1;tradeFlow.push({t:coinbaseLastTick,notional:+d.price*size*signed});while(tradeFlow.length&&tradeFlow[0].t<coinbaseLastTick-300000)tradeFlow.shift();}}}catch(err){console.warn('Coinbase message parse failed',err)}};coinbaseWs.onerror=()=>{coinbaseWsUp=false;renderFeedStatus();try{coinbaseWs.close()}catch(_){}};coinbaseWs.onclose=()=>{coinbaseWsUp=false;coinbaseLastMessage=0;renderFeedStatus();setTimeout(connectCoinbase,coinbaseRetry);coinbaseRetry=Math.min(coinbaseRetry*1.7,20000);};}catch(e){coinbaseWsUp=false;setTimeout(connectCoinbase,coinbaseRetry);coinbaseRetry=Math.min(coinbaseRetry*1.7,20000);}}
+function connectKraken(){try{krakenWs=new WebSocket('wss://ws.kraken.com/v2');krakenWs.onopen=()=>{krakenRetry=1000;krakenWs.send(JSON.stringify({method:'subscribe',params:{channel:'ticker',symbol:['BTC/USD'],event_trigger:'trades',snapshot:true}}));renderFeedStatus();};krakenWs.onmessage=e=>{krakenLastMessage=Date.now();krakenWsUp=true;try{const d=JSON.parse(e.data);if(d.channel==='ticker'&&Array.isArray(d.data)){for(const item of d.data){if(item.symbol==='BTC/USD'&&Number.isFinite(+item.last)){publishLivePrice(+item.last,'Kraken BTC/USD',Date.now());}}}}catch(err){console.warn('Kraken message parse failed',err)}};krakenWs.onerror=()=>{krakenWsUp=false;renderFeedStatus();try{krakenWs.close()}catch(_){}};krakenWs.onclose=()=>{krakenWsUp=false;krakenLastMessage=0;renderFeedStatus();setTimeout(connectKraken,krakenRetry);krakenRetry=Math.min(krakenRetry*1.7,20000);};}catch(e){krakenWsUp=false;setTimeout(connectKraken,krakenRetry);krakenRetry=Math.min(krakenRetry*1.7,20000);}}
 const rsiHistory=[];const rsiPriceSamples=[]; const divergenceMarkers=[]; const RSI_WINDOW=15*60*1000, RSI_SAMPLE_MS=500;
 function loadLog(){try{return JSON.parse(localStorage.getItem('btcpt-log')||'[]')}catch{return[]}}
 function saveLog(){try{localStorage.setItem('btcpt-log',JSON.stringify(predictions.slice(-500)))}catch{}}
@@ -109,7 +140,7 @@ function connect(){
   const url=binanceWsUrls[wsUrlIndex%binanceWsUrls.length];ws=new WebSocket(url);
   ws.onopen=()=>{wsRetry=1000;binanceWsUp=true;lastBinanceMessage=Date.now();renderFeedStatus()};
   ws.onmessage=e=>{lastBinanceMessage=Date.now();renderFeedStatus();try{const msg=JSON.parse(e.data),d=msg.data||msg,s=msg.stream||'';
-   if(s.includes('@trade')){const tradePrice=Number(d.p);if(Number.isFinite(tradePrice)&&tradePrice>0){lastTradeAt=Date.now();publishLivePrice(tradePrice,'Binance.US');}const q=Number(d.q),p=Number(d.p);if(Number.isFinite(q)&&q>0&&Number.isFinite(p)&&p>0){tradeFlow.push({t:lastTick,notional:p*q*(d.m?-1:1)});while(tradeFlow.length&&tradeFlow[0].t<lastTick-300000)tradeFlow.shift();}}
+   if(s.includes('@trade')){const tradePrice=Number(d.p);if(Number.isFinite(tradePrice)&&tradePrice>0){lastTradeAt=Date.now();publishLivePrice(tradePrice,'Binance.US',lastTradeAt);}const q=Number(d.q),p=Number(d.p);if(Number.isFinite(q)&&q>0&&Number.isFinite(p)&&p>0){tradeFlow.push({t:lastTick,notional:p*q*(d.m?-1:1)});while(tradeFlow.length&&tradeFlow[0].t<lastTick-300000)tradeFlow.shift();}}
    else if(s.includes('@kline_1m')){const k=d.k;upsertCandle({t:k.t,o:+k.o,h:+k.h,l:+k.l,c:+k.c,v:+k.v,q:+k.q,takerBuy:+k.V,closed:k.x})}
    else if(s.includes('@depth5')){bids=(d.b||[]).map(x=>[+x[0],+x[1]]);asks=(d.a||[]).map(x=>[+x[0],+x[1]]);bookAt=Date.now()}
    else if(s.includes('@ticker')){if(d.P)dayChange=+d.P;if(d.v)volume=+d.v}
@@ -139,8 +170,7 @@ async function refreshBinanceRest(){
   const now=Date.now(),primaryFresh=(coinbaseLastMessage>0&&now-coinbaseLastMessage<5000)||(krakenLastMessage>0&&now-krakenLastMessage<5000),wsFresh=primaryFresh||(lastTradeAt>0&&now-lastTradeAt<3000);
   if(t){
    if(Number.isFinite(+t.price)&&!wsFresh){
-    const restPrice=+t.price;binancePrice=restPrice;price=restPrice;lastTick=Date.now();livePriceSource='Binance.US REST';
-    window.__btcTerminalSpot={price:restPrice,tick:lastTick,source:livePriceSource};
+    const restPrice=+t.price;lastTick=Date.now();publishLivePrice(restPrice,'Binance.US',lastTick);
     if(typeof window.__btcTerminalOnPrice==='function')window.__btcTerminalOnPrice(restPrice,lastTick);
     if(typeof window.__btcTerminalOnChartPrice==='function')window.__btcTerminalOnChartPrice(restPrice,lastTick);
    }
@@ -310,8 +340,9 @@ function updateFiveMinuteConfirmation(raw,now=Date.now()){
  return {signal:null,label:'CONFIRMING',detail:'Direction checks '+fiveMinuteConfirmation.streak+'/3 · 40-second warm-up complete'};
 }
 function render(){
- price=binancePrice;window.__btcTerminalSpot={price:binancePrice,tick:lastTick,source:livePriceSource};const m=calc();model=m||{};
- if(price){$('spot').textContent='$'+fmt(price);$('lasttick').textContent=lastTick?livePriceSource+' updated '+fmtTime(lastTick):'Waiting for live price feed';}
+ price=binancePrice;const twap=getRollingTwap(),roundDelta=roundAverageValue===null?null:price-roundAverageValue;
+ window.__btcTerminalSpot={price:binancePrice,tick:lastTick,source:livePriceSource,twap,roundAverage:roundAverageValue,roundChange:roundDelta};const m=calc();model=m||{};
+ if(price){$('spot').textContent='$'+fmt(price);$('lasttick').textContent=lastTick?livePriceSource+' · '+fmtTime(lastTick):'Waiting for live price feed';const extra=$('average-reference');if(extra){extra.textContent='60s TWAP '+(twap===null?'warming up':'$'+fmt(twap))+' · Round Δ '+(roundDelta===null?'—':(roundDelta>=0?'+':'')+'$'+fmt(Math.abs(roundDelta)));}}
  $('daychange').textContent=dayChange===null?'24h change unavailable':fmtPct(dayChange);$('daychange').className=dayChange>=0?'positive':'negative';
  $('volume').textContent=volume?volume.toLocaleString('en-US',{maximumFractionDigits:0}):'—';
  if(m){

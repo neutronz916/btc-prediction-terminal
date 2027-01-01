@@ -73,7 +73,7 @@
 const $=id=>document.getElementById(id), fmt=n=>Number.isFinite(n)?n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}):'—';
 const fmtPct=n=>Number.isFinite(n)?(n>=0?'+':'')+n.toFixed(2)+'%':'—';
 const horizons={'5m':300000,'15m':900000,'1h':3600000};
-let price=null,coinbasePrice=null,binancePrice=null,dayChange=null,volume=null,lastTick=0,coinbaseTick=0,candles=[], bids=[], asks=[], bookAt=0, ws=null, coinbaseWs=null, wsRetry=1000, marketMatches={}, model={}, lastUi=0, lastPm=0, predictions=loadLog(),polymarketStrike=null,polymarketStrikeWindow=0,strikeFetchBusy=false,polymarketCandidate=null,polymarketCandidateWindow=0,polymarketCandidateAt=0,polymarketCandidateCount=0;
+let price=null,coinbasePrice=null,binancePrice=null,dayChange=null,volume=null,lastTick=0,coinbaseTick=0,candles=[], bids=[], asks=[], bookAt=0, ws=null, coinbaseWs=null, wsRetry=1000, marketMatches={}, model={}, lastUi=0, lastPm=0, predictions=loadLog(),polymarketStrike=null,polymarketStrikeWindow=0,polymarketActiveWindow=0,strikeFetchBusy=false,polymarketCandidate=null,polymarketCandidateWindow=0,polymarketCandidateAt=0,polymarketCandidateCount=0;
 const tradeFlow=[];
 const rsiHistory=[];const rsiPriceSamples=[]; const divergenceMarkers=[]; const RSI_WINDOW=15*60*1000, RSI_SAMPLE_MS=500;
 function loadLog(){try{return JSON.parse(localStorage.getItem('btcpt-log')||'[]')}catch{return[]}}
@@ -370,7 +370,8 @@ function nextBoundary(now,ms){return (Math.floor(now/ms)+1)*ms}
 function boundary(now,ms){return Math.floor(now/ms)*ms}
 async function refreshPolymarketStrike(){
  const start=boundary(Date.now(),300000),windowKey=start/1000;
- if(polymarketStrikeWindow!==windowKey){
+ if(polymarketActiveWindow!==windowKey){
+  polymarketActiveWindow=windowKey;
   polymarketStrike=null;polymarketStrikeWindow=0;
   polymarketCandidate=null;polymarketCandidateWindow=windowKey;polymarketCandidateAt=0;polymarketCandidateCount=0;
   window.__btcTerminalPolymarketStrike=null;

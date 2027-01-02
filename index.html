@@ -280,7 +280,7 @@ function updateMicroSpreadTime(spread,now=Date.now()){
   microSpreadAcceleration.lastSampleAt=now;
  }
  const accelEl=$("micro-spread-accel");
- if(accelEl){const values=microSpreadAcceleration.values,a=values.length?values.reduce((sum,v)=>sum+v,0)/values.length:null;accelEl.innerHTML=a===null?"Spread acceleration · Warming up (5s samples)":`Spread acceleration · <span class="${a>0?"up":a<0?"down":""}">${a>0?"+":""}${a.toFixed(3)} $/s²</span> · ${a>0?"Increasing bullish pressure":a<0?"Increasing bearish pressure":"Little change"}`;}
+ if(accelEl){const values=microSpreadAcceleration.values,a=values.length?values.reduce((sum,v)=>sum+v,0)/values.length:null;accelEl.innerHTML=a===null?"Spread acceleration · Warming up (5s samples)":`Spread acceleration · <span class="${a>0?"up":a<0?"down":""}">${a>0?"+":""}${a.toFixed(3)} $/s²</span> · ${a>0?"Curving upward":a<0?"Curving downward":"Little change"}`;}
 }
 function calcIchimoku(now=Date.now()){
  // Historical 1-minute candles provide an instant cloud on load.

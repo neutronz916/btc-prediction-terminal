@@ -315,9 +315,13 @@ function calcMicroIchimokuMidpoint(seconds,now=Date.now()){
 function calcMicroKijun(now=Date.now()){return calcMicroIchimokuMidpoint(26,now)}
 function calcMicroTenkan(now=Date.now()){return calcMicroIchimokuMidpoint(9,now)}
 function recordIchimokuSample(m,now=Date.now()){
- if(!m?.ready||!Number.isFinite(m.tenkan)||!Number.isFinite(m.kijun))return;
- const microTenkan=calcMicroTenkan(now),microKijun=calcMicroKijun(now),microSpread=Number.isFinite(microTenkan)&&Number.isFinite(microKijun)?microTenkan-microKijun:null,round=boundary(now,PRICE_ROUND_MS),last=ichiSamples.at(-1);
+ // Keep the live micro-spread timer and acceleration independent of the slower
+ // historical Ichimoku cloud warm-up. They only need live price samples.
+ const microTenkan=calcMicroTenkan(now),microKijun=calcMicroKijun(now);
+ const microSpread=Number.isFinite(microTenkan)&&Number.isFinite(microKijun)?microTenkan-microKijun:null;
  updateMicroSpreadTime(microSpread,now);
+ if(!m?.ready||!Number.isFinite(m.tenkan)||!Number.isFinite(m.kijun))return;
+ const round=boundary(now,PRICE_ROUND_MS),last=ichiSamples.at(-1);
  // Standard Tenkan/Kijun remain unchanged; the faster 26-second micro Kijun is a separate overlay.
  if(!last||now-last.t>=400)ichiSamples.push({t:now,tenkan:m.tenkan,kijun:m.kijun,microTenkan,microKijun,microSpread});
  else{last.tenkan=m.tenkan;last.kijun=m.kijun;last.microTenkan=microTenkan;last.microKijun=microKijun;last.microSpread=microSpread;last.t=now;}
